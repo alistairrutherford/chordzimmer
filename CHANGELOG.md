@@ -2,6 +2,8 @@
 
 ## 1.3.0 (2026-11-29): the next slot
 
+Published as a GitHub release, as a universal macOS zip (signed ad hoc, not notarized).
+
 - **The next slot:** a faded chord with a dashed edge after the timeline's last chord suggests
   what comes next. Click it to hear it, double-click to add it (the slot then moves on after
   it), scroll up or down on it for the other four, right-click for the list; a palette chord
