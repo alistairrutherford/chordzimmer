@@ -47,6 +47,9 @@
 //                  the palette's tags and fading, Next ▸, Replace with; editor-relations
 //  11. Drag MIDI   (Phase 7) the timeline's drag-out: everything or the selection, named after it,
 //                  the render (Bass included) with section markers, Alt for chords only
+//  16. next slot   (1.3) the timeline's next slot: where it sits, its suggestions, the wheel
+//                  stepping through them, a double-click adding one (one undo step, the slot moving
+//                  on), a drop on it, none on an empty timeline; the editor-next snapshot
 //
 //   ChordZimmerSnapshot <fixtures dir> <output dir> [--update | --no-pixels]
 //   ChordZimmerSnapshot --bench [seconds]     (Tests/run_bench.sh: 8 instances, CPU per instance)
@@ -435,7 +438,8 @@ static void testTimeline()
     {
         ProgressionChord dm = progressionChordFromCell (*palette.cell ({ triad, 1 }));
         const juce::var desc = ui::TimelinePanel::chordDragDescription (dm);
-        const auto end = t.chordBounds ({ 0, 3 }).getRight() + 40.0f;
+        check (t.nextBounds().getX() == t.chordBounds ({ 0, 3 }).getRight(), "the next slot sits after G, at the marker");
+        const auto end = t.nextBounds().getRight() + 40.0f;    // past the next slot (a drop on it lands at the marker)
         juce::DragAndDropTarget::SourceDetails details (desc, &palette, { (int) end, (int) t.chordArea().getCentreY() });
         check (t.isInterestedInDragSource (details), "the timeline takes a palette chord's drag");
         t.itemDragMove (details);
@@ -475,7 +479,7 @@ static void testTimeline()
     // Alt-drag Section 1's tab past the end: a copy last.
     tab = t.tabBounds (0);
     const juce::ModifierKeys alt (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::altModifier);
-    dragMouse (t, tab.getCentre(), { t.chordBounds ({ 1, 1 }).getRight() + 30.0f, tab.getCentreY() }, alt);
+    dragMouse (t, tab.getCentre(), { t.nextBounds().getRight() + 30.0f, tab.getCentreY() }, alt);   // past the next slot
     check (now() == "Section 1[C:2 F:2 G:3] Section 2[Dm:4 Am:2] Section 1[C:2 F:2 G:3]" && selText (t.selection()) == "S2"
                && p->undoState().undoLabel == "Duplicate",
            "Alt-drag Section 1's tab to the end: a copy there, selected (" + now() + ")");
@@ -1620,6 +1624,73 @@ static void testFollow()
     check (again->getPalette().following(), "a new editor opens with Follow ticked");
 }
 
+static void testNextSlot (const juce::File& fixtures, const juce::File& out, bool update)
+{
+    std::cout << "== next slot ==\n";
+    auto p = std::make_unique<ChordZimmerProcessor>();
+    p->prepareToPlay (48000.0, 512);
+    block (*p);
+    p->setProgression (song());
+    auto editor = openEditor (*p);
+    editor->setSize (ChordZimmerEditor::defaultWidth, ChordZimmerEditor::defaultHeight);
+    editor->refreshNow();
+    auto& t = editor->getTimeline();
+    const auto now = [&] { return layout (p->getProgression()); };
+    const auto names = [&]
+    {
+        juce::StringArray a;
+        for (const auto& c : t.nextSuggestions())
+            a.add (juce::String::fromUTF8 (c.name.c_str()));
+        return a.joinIntoString (" ");
+    };
+
+    // Zoomed out, all of it in view. After the Bridge's C (I), Bb two back: from I, F G7 Am Dm Em.
+    t.setPixelsPerBeat (8.0);
+    check (t.nextBounds().getRight() < (float) t.chordArea().getRight(), "zoomed out: the slot in view");
+    snapshot (*editor, "editor-next", fixtures, out, update);
+    check (t.nextBounds().getX() == t.chordBounds ({ 2, 2 }).getRight() && t.nextBounds().getWidth() > 0.0f, "the slot right after the last chord");
+    check (names() == "F G7 Am Dm Em" && t.nextIndex() == 0, "its suggestions after C: F G7 Am Dm Em (" + names() + ")");
+
+    // Selecting moves nothing: the slot stays at the end.
+    const auto chorus = t.chordBounds ({ 1, 0 });
+    const auto slot = t.nextBounds();
+    t.setSelection (Selection::chord (0, 1));
+    check (t.chordBounds ({ 1, 0 }) == chorus && t.nextBounds() == slot && names() == "F G7 Am Dm Em", "Am selected: nothing moves, the slot stays at the end");
+
+    // The wheel down a notch: the next one (G7).
+    juce::MouseWheelDetails wheel {};
+    wheel.deltaY = -0.2f;
+    t.mouseWheelMove (mouse (t, t.nextBounds().getCentre()), wheel);
+    check (t.nextIndex() == 1, "the wheel down a notch on it: G7, the 2nd");
+
+    // A double-click adds it at the end, whatever is selected; the slot moves on after it. From
+    // V: C Am F Em Dm, and C was two back, so Am first.
+    t.mouseDoubleClick (mouse (t, t.nextBounds().getCentre(), juce::ModifierKeys::leftButtonModifier, 2));
+    check (now().endsWith ("Bridge[Ab:4 Bb:4 C:8 G7:4]") && p->undoState().undoLabel == "Add chord" && selText (t.selection()) == "2.3",
+           "a double-click on it adds G7 at the end, one undo step, selected (" + now() + ")");
+    check (t.nextBounds().getX() == t.chordBounds ({ 2, 3 }).getRight() && names() == "Am C F Em Dm" && t.nextIndex() == 0,
+           "the slot moves on after it: Am C F Em Dm, no bounce back to C first (" + names() + ")");
+
+    // Right-click's list: the 2nd (C).
+    check (t.addNext (1) && now().endsWith ("Bridge[Ab:4 Bb:4 C:8 G7:4 C:4]"), "the list's 2nd: C added (" + now() + ")");
+
+    // A palette chord dropped on the slot goes in there.
+    {
+        auto& palette = editor->getPalette();
+        const juce::var desc = ui::TimelinePanel::chordDragDescription (progressionChordFromCell (*palette.cell ({ 3, 1 })));
+        const auto at = t.nextBounds().getCentre();
+        juce::DragAndDropTarget::SourceDetails details (desc, &palette, { (int) at.x, (int) at.y });
+        t.itemDragMove (details);
+        t.itemDropped (details);
+        check (now().endsWith ("Bridge[Ab:4 Bb:4 C:8 G7:4 C:4 Dm:4]"), "Dm dropped on the slot: in the Bridge (" + now() + ")");
+    }
+
+    // Nothing on an empty timeline.
+    p->setProgression ({});
+    editor->refreshNow();
+    check (t.nextSuggestions().empty() && t.nextBounds().isEmpty(), "an empty timeline: no slot");
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
@@ -1651,6 +1722,7 @@ int main (int argc, char** argv)
     testHardening();
     testImport();
     testFollow();
+    testNextSlot (fixtures, out, update);
 
     std::cout << (failures == 0 ? "\nsnapshot: all passed\n" : "\n*** snapshot: " + std::to_string (failures) + " failure(s)\n");
     return failures == 0 ? 0 : 1;

@@ -23,7 +23,9 @@
 // by the focus's degree in the home scale (one table for homes with a major 3rd, one for a
 // minor 3rd), as the home palette's triads; a secondary dominant (a non-diatonic major or
 // dominant chord whose root a 5th down is in the home scale) suggests that target first;
-// other borrowed chords suggest I (i), IV (iv), V and the rest of the tonic's row.
+// other borrowed chords suggest I (i), IV (iv), V and the rest of the tonic's row. Never a chord
+// on the focus's own root (1.3: Cm in C major doesn't suggest C); asked for more than five, the
+// other degrees follow (I IV V vi ii iii vii°).
 //
 // Replace with ▸ (replacementsFor): Substitutes.h's list (a 3rd below and above, parallel, sus,
 // the 9th, the 7th, tritone sub), then the home palette's chords sharing two or more notes with
@@ -215,6 +217,33 @@ namespace chordzimmer
         };
     }
 
+    namespace relations_detail
+    {
+        // The home palette's chord for degree d (0..6) as Next ▸ offers it: the triad, or the
+        // dominant degree as its 7th chord when that is a dominant 7th (G7 in C major); null
+        // when the palette has none there.
+        inline const PaletteCell* homeChord (const PaletteGrid& grid, int d) noexcept
+        {
+            const PaletteRow* triads = grid.row ("triad");
+            const PaletteRow* sevenths = grid.row ("7");
+            if (triads == nullptr || d < 0 || d >= 7)
+                return nullptr;
+            const PaletteCell* c = &triads->cells[(size_t) d];
+            if (d == 4 && sevenths != nullptr && sevenths->cells[(size_t) d].exists
+                && dominantQuality (rel (sevenths->cells[(size_t) d].pitchClasses, sevenths->cells[(size_t) d].root)))
+                c = &sevenths->cells[(size_t) d];
+            return c->exists ? c : nullptr;
+        }
+
+        inline PaletteGrid homeGrid (int homeKey, Scale homeScale)
+        {
+            PaletteContext ctx;
+            ctx.paletteKey = ctx.homeKey = mod12 (homeKey);
+            ctx.paletteScale = ctx.homeScale = homeScale;
+            return buildPalette (ctx);
+        }
+    }
+
     // Up to `count` palette cells to follow `focus` (the home palette's triads; the dominant
     // degree as its 7th chord when the palette has one).
     inline std::vector<PaletteCell> nextChords (const ChordId& focus, int homeKey, Scale homeScale, int count = 5)
@@ -223,12 +252,7 @@ namespace chordzimmer
         std::vector<PaletteCell> out;
         if (! focus.valid())
             return out;
-        PaletteContext ctx;
-        ctx.paletteKey = ctx.homeKey = mod12 (homeKey);
-        ctx.paletteScale = ctx.homeScale = homeScale;
-        const PaletteGrid grid = buildPalette (ctx);
-        const PaletteRow* triads = grid.row ("triad");
-        const PaletteRow* sevenths = grid.row ("7");
+        const PaletteGrid grid = homeGrid (homeKey, homeScale);
         const bool minorHome = scaleInfo (homeScale).semitones[2] == 3;
 
         int degree = -1;
@@ -238,13 +262,10 @@ namespace chordzimmer
 
         const auto add = [&] (int d)
         {
-            if (d < 0 || d >= 7 || (int) out.size() >= count)
+            if ((int) out.size() >= count)
                 return;
-            const PaletteCell* c = &triads->cells[(size_t) d];
-            if (d == 4 && sevenths != nullptr && sevenths->cells[(size_t) d].exists
-                && dominantQuality (rel (sevenths->cells[(size_t) d].pitchClasses, sevenths->cells[(size_t) d].root)))
-                c = &sevenths->cells[(size_t) d];
-            if (! c->exists || (c->pitchClasses == focus.pcs && c->root == focus.root))
+            const PaletteCell* c = homeChord (grid, d);
+            if (c == nullptr || mod12 (c->root) == mod12 (focus.root))
                 return;
             for (const auto& x : out)
                 if (x.pitchClasses == c->pitchClasses && x.root == c->root)
@@ -253,7 +274,7 @@ namespace chordzimmer
         };
 
         const unsigned f = rel (focus.pcs, focus.root);
-        const bool diatonicChord = degree >= 0 && (focus.pcs & ~scalePitchClasses (ctx.homeKey, homeScale)) == 0;
+        const bool diatonicChord = degree >= 0 && (focus.pcs & ~scalePitchClasses (mod12 (homeKey), homeScale)) == 0;
         if (! diatonicChord)
         {
             // A secondary dominant first resolves to its target.
@@ -266,6 +287,8 @@ namespace chordzimmer
             return out;
         }
         for (int d : (minorHome ? minorNext : majorNext)[degree])
+            add (d);
+        for (int d : { 0, 3, 4, 5, 1, 2, 6 })
             add (d);
         return out;
     }

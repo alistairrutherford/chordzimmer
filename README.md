@@ -24,6 +24,11 @@ It's a fork of [ChordMonkey](../chordmonkey). The plan and its status are in [PL
   between sections), drag an edge to resize (snap 1/16 … a bar), click and Shift-click to select
   (the selection is the loop region), right-click for inversion, octave, bass, *Replace with ▸*,
   rename, colour. Undo and redo for every edit (Cmd-Z, Shift-Cmd-Z).
+- **Next slot** (the timeline's end): a faded chord with a dashed edge after the last chord
+  suggests what comes next, in the home key and never on the root of the chord before it. Click
+  to hear it, double-click to add it (the slot moves on), scroll on it for four more,
+  right-click for the list. At the end of each 4 bars of a section it closes the phrase: the
+  tonic after V, else V.
 - **Transport:** Play, Loop, **Sync** (locked to Live's song position from a start bar) or
   **Preview** (its own clock at Live's tempo, also with Live stopped), Start bar, Snap.
 - **Match** (the footer): turn **Listen** on and play a phrase in, from the keys or a clip on a

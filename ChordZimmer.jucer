@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <JUCERPROJECT id="CzimPj" name="ChordZimmer" projectType="audioplug" useAppConfig="0"
-              addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1" version="1.2.1"
+              addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1" version="1.3.0"
               companyName="Alistair Rutherford" companyWebsite="https://github.com/alistairrutherford/chordzimmer"
               bundleIdentifier="com.alistairrutherford.chordzimmer"
               pluginFormats="buildVST3,buildStandalone" pluginCharacteristicsValue="pluginIsSynth,pluginWantsMidiIn,pluginProducesMidiOut"
@@ -59,6 +59,7 @@
         <FILE id="czF203" name="TimelineLayout.h" compile="0" resource="0" file="Source/core/model/TimelineLayout.h"/>
         <FILE id="czF204" name="ChordFromNotes.h" compile="0" resource="0" file="Source/core/model/ChordFromNotes.h"/>
         <FILE id="czF205" name="Relations.h" compile="0" resource="0" file="Source/core/model/Relations.h"/>
+        <FILE id="czF206" name="NextSlot.h" compile="0" resource="0" file="Source/core/model/NextSlot.h"/>
       </GROUP>
       <GROUP id="csGrp4" name="core/midiio">
         <FILE id="csF052" name="MidiFile.h" compile="0" resource="0" file="Source/core/midiio/MidiFile.h"/>

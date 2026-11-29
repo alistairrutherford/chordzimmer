@@ -23,6 +23,12 @@
 // Finder) for the selection as a MIDI clip, everything when nothing is selected, with section
 // names as markers; Alt for the chords without strum.
 //
+// The next slot (1.3, NextSlot.h): a faded chord with a dashed edge after the last chord
+// suggests what comes next, in the home key, from the chords before it. Click to hear it,
+// double-click to add it (the slot moves on after it), scroll on it for the other suggestions,
+// right-click for the list; a palette chord dropped on it goes there too. It stays at the end,
+// so selecting never moves the chords; not on an empty timeline.
+//
 // Keys (the editor passes them on, PLAN.md §5): Delete, Cmd-C / X / V (at the marker), Cmd-D
 // (duplicate in place), ← →, Cmd +/- (zoom). The wheel scrolls; Alt+Shift+wheel zooms. The
 // selection is the loop region (ChordZimmerProcessor::setLoopSelection).
@@ -31,6 +37,7 @@
 #include "Keyboards.h"
 #include "Theme.h"
 #include "../core/midiio/MidiImport.h"
+#include "../core/model/NextSlot.h"
 #include "../core/model/Relations.h"
 #include "../core/model/TimelineLayout.h"
 
@@ -108,6 +115,13 @@ namespace chordzimmer::ui
         bool setBass (ChordRef, int pitchClass);
         bool replaceChordWith (ChordRef, const WorkspaceChord&);         // Replace with ▸ (Phase 6)
         void startRenaming (int section);
+
+        // The next slot: its suggestions (best first), the one it shows, and adding it.
+        const std::vector<PaletteCell>& nextSuggestions() const noexcept { return ghostChords; }
+        int nextIndex() const noexcept { return ghostIndex; }
+        void cycleNext (int direction);
+        bool addNext (int index = -1);                                   // -1: the one it shows
+        juce::Rectangle<float> nextBounds() const;                       // empty when there's none
         bool isRenaming() const noexcept { return renaming >= 0; }
 
         void setSnap (Snap s) noexcept { snap = s; }
@@ -180,6 +194,10 @@ namespace chordzimmer::ui
         void followPlayhead();
         void updateTooltip (const TimelineHit&);
         TimelineGeometry geometry() const;
+        TimelineGhost ghostSlot() const;
+        InsertPoint nextPoint() const;
+        void updateGhost();
+        void showNextMenu();
         TimelineChordLabel labelFor (const ProgressionChord&) const;
 
         ChordProgression& shown() { return drag == Drag::ResizeChord || drag == Drag::ResizeSection ? dragPreview : model; }
@@ -214,6 +232,13 @@ namespace chordzimmer::ui
         bool dropping = false;            // a move, a copy or a palette chord over us
         InsertPoint dropAt;
         TimelineHit hovered;
+
+        // The next slot.
+        NextSlot ghostContext;
+        std::vector<PaletteCell> ghostChords;
+        int ghostIndex = 0, ghostKey = -1;
+        Scale ghostScale = Scale::Major;
+        float wheelAccum = 0.0f;
 
         juce::ScrollBar scrollBar { false };
         juce::TextEditor nameEditor;

@@ -19,6 +19,12 @@
 //   selectItem     a click: one item; Shift or Cmd adds or removes it
 //   markerAfter    the insertion marker after the selection (where Paste goes)
 //   stepSelection  ← →: the chord (or section) before or after
+//
+// The next slot (1.3, NextSlot.h): with a TimelineGhost the layout makes room for a faded
+// suggestion at an insert point, `width` pixels wide: inside a section among its chords (the
+// section's span grows by it), or as its own space with a gap either side where a new section
+// would go. Everything after it moves right; ticks map past it (the playhead jumps it); a click
+// on it is a Ghost hit; a drop on it lands at its insert point.
 #pragma once
 
 #include "Progression.h"
@@ -48,6 +54,14 @@ namespace chordzimmer
         bool contains (double x) const noexcept { return x >= x0 && x < x1; }
     };
 
+    // Room for the next slot (see above); off by default.
+    struct TimelineGhost
+    {
+        bool on = false;
+        InsertPoint at;
+        double width = 0.0;
+    };
+
     struct TimelineLayout
     {
         TimelineGeometry geometry;
@@ -55,35 +69,83 @@ namespace chordzimmer
         std::vector<std::vector<TimelineSpan>> chords;
         std::vector<int> sectionTicks;    // where each section starts, in ticks
 
-        static TimelineLayout make (const ChordProgression& p, const TimelineGeometry& g)
+        // The next slot, when the layout has one.
+        bool hasGhost = false;
+        TimelineSpan ghost;
+        InsertPoint ghostAt;
+        int ghostSection = -1;            // the section it sits inside (-1: in a gap of its own)
+        long long ghostTick = 0;          // the tick it sits at
+
+        static TimelineLayout make (const ChordProgression& p, const TimelineGeometry& g, const TimelineGhost& slot = {})
         {
             TimelineLayout l;
             l.geometry = g;
             const double ppt = g.pixelsPerTick();
+            const double w = std::max (0.0, slot.width);
+            const bool newSection = slot.on && slot.at.kind == InsertPoint::Kind::NewSection
+                                 && slot.at.section >= 0 && slot.at.section <= p.numSections();
+            const bool inSection = slot.on && slot.at.kind == InsertPoint::Kind::InSection && p.validSection (slot.at.section)
+                                && slot.at.index >= 0 && slot.at.index <= (int) p.sections[(size_t) slot.at.section].chords.size();
+            double shift = 0.0;
             int tick = 0;
+            const auto placeGap = [&] (int s)
+            {
+                const double x0 = g.origin + tick * ppt + s * g.gap + shift;
+                l.hasGhost = true;
+                l.ghost = { x0, x0 + w };
+                l.ghostAt = slot.at;
+                l.ghostTick = tick;
+                shift += w + g.gap;
+            };
             for (int s = 0; s < p.numSections(); ++s)
             {
+                if (newSection && slot.at.section == s)
+                    placeGap (s);
                 const auto& sec = p.sections[(size_t) s];
-                const double x0 = g.origin + tick * ppt + s * g.gap;
+                const double x0 = g.origin + tick * ppt + s * g.gap + shift;
                 l.sectionTicks.push_back (tick);
                 std::vector<TimelineSpan> row;
                 double x = x0;
-                for (const auto& c : sec.chords)
+                int t = tick;
+                for (int i = 0; i <= (int) sec.chords.size(); ++i)
                 {
+                    if (inSection && slot.at.section == s && slot.at.index == i)
+                    {
+                        l.hasGhost = true;
+                        l.ghost = { x, x + w };
+                        l.ghostAt = slot.at;
+                        l.ghostSection = s;
+                        l.ghostTick = t;
+                        x += w;
+                        shift += w;
+                    }
+                    if (i == (int) sec.chords.size())
+                        break;
+                    const auto& c = sec.chords[(size_t) i];
                     row.push_back ({ x, x + c.ticks * ppt });
                     x += c.ticks * ppt;
+                    t += c.ticks;
                 }
                 l.sections.push_back ({ x0, x });
                 l.chords.push_back (std::move (row));
                 tick += sec.ticks();
             }
+            if (newSection && slot.at.section == p.numSections())
+                placeGap (p.numSections());
             return l;
         }
 
+        // The pixels of the next slot inside section s (0 when it isn't there).
+        double ghostWidthIn (int s) const noexcept { return hasGhost && ghostSection == s ? ghost.width() : 0.0; }
+
         int numSections() const noexcept { return (int) sections.size(); }
 
-        // Where the progression ends (its start when empty).
-        double end() const noexcept { return sections.empty() ? geometry.origin : sections.back().x1; }
+        // Where the progression ends (its start when empty), the next slot after it included.
+        double end() const noexcept
+        {
+            const double last = sections.empty() ? geometry.origin : sections.back().x1;
+            return hasGhost ? std::max (last, ghost.x1) : last;
+        }
         double width() const noexcept { return end() - geometry.origin; }
 
         // The x of a tick in the progression. A tick on a boundary between two sections is the
@@ -97,7 +159,8 @@ namespace chordzimmer
             for (int i = 1; i < numSections(); ++i)
                 if (tick > sectionTicks[(size_t) i] || (! atEnd && tick == sectionTicks[(size_t) i]))
                     s = i;
-            return sections[(size_t) s].x0 + (double) (tick - sectionTicks[(size_t) s]) * ppt;
+            const bool pastGhost = ghostSection == s && (tick > ghostTick || (tick == ghostTick && ! atEnd));
+            return sections[(size_t) s].x0 + (double) (tick - sectionTicks[(size_t) s]) * ppt + (pastGhost ? ghostWidthIn (s) : 0.0);
         }
 
         double xOfBeat (double beat) const noexcept
@@ -120,7 +183,7 @@ namespace chordzimmer
 
     struct TimelineHit
     {
-        enum class Kind : uint8_t { None, Chord, ChordEdge, Section, SectionEdge };
+        enum class Kind : uint8_t { None, Chord, ChordEdge, Section, SectionEdge, Ghost };
         Kind kind = Kind::None;
         int section = -1;
         ChordRef chord;
@@ -166,6 +229,8 @@ namespace chordzimmer
                     hit = { TimelineHit::Kind::Chord, s, { s, i } };
             }
         }
+        if (row == TimelineRow::Chords && hit.kind == TimelineHit::Kind::None && l.hasGhost && l.ghost.contains (x))
+            hit.kind = TimelineHit::Kind::Ghost;
         return hit;
     }
 
@@ -196,6 +261,8 @@ namespace chordzimmer
     inline double insertX (const TimelineLayout& l, InsertPoint at) noexcept
     {
         const int n = l.numSections();
+        if (l.hasGhost && at == l.ghostAt)
+            return l.ghost.x0;
         if (n == 0)
             return l.geometry.origin;
         if (at.kind == InsertPoint::Kind::InSection && at.section >= 0 && at.section < n)
@@ -230,7 +297,7 @@ namespace chordzimmer
         if (s < 0 || s >= l.numSections() || ! p.validSection (s))
             return false;
         const double limit = (double) maxChordTicks * maxSectionChords;
-        const double ticks = std::clamp ((x - l.sections[(size_t) s].x0) / l.geometry.pixelsPerTick(), 0.0, limit);
+        const double ticks = std::clamp ((x - l.sections[(size_t) s].x0 - l.ghostWidthIn (s)) / l.geometry.pixelsPerTick(), 0.0, limit);
         return p.resizeSection (s, (int) std::lround (ticks), snap, beatsPerBar);
     }
 
@@ -264,7 +331,8 @@ namespace chordzimmer
             case TimelineHit::Kind::ChordEdge:    return isChordSelected (sel, hit.chord);
             case TimelineHit::Kind::Section:
             case TimelineHit::Kind::SectionEdge:  return isSectionSelected (sel, hit.section);
-            case TimelineHit::Kind::None:         break;
+            case TimelineHit::Kind::None:
+            case TimelineHit::Kind::Ghost:        break;
         }
         return false;
     }

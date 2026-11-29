@@ -185,6 +185,7 @@ namespace chordzimmer::ui
             homeKey = m.settings.key;
             homeScale = m.settings.scale;
             beatsPerBar = juce::jlimit (1, 16, m.beatsPerBar);
+            updateGhost();
             dirty = true;
         }
         const bool loop = bindings.value (params::loop) > 0.5f;
@@ -213,6 +214,7 @@ namespace chordzimmer::ui
         insertAt = clampInsertPoint (model, insertAt);
         if (renaming >= model.numSections())
             finishRenaming (false);
+        updateGhost();
         updateScrollBar();
         repaint();
     }
@@ -223,6 +225,7 @@ namespace chordzimmer::ui
     {
         selected = model.normalised (sel);
         insertAt = markerAfter (model, selected);
+        updateGhost();
         pushLoopSelection();
         repaint();
     }
@@ -230,7 +233,103 @@ namespace chordzimmer::ui
     void TimelinePanel::setMarker (InsertPoint at)
     {
         insertAt = clampInsertPoint (model, at);
+        updateGhost();
         repaint();
+    }
+
+    // A chord put in selects itself, also when it made a new section, so the marker goes after
+    // it and the next one joins it there.
+    static bool insertSelectingChord (ChordProgression& q, InsertPoint at, const ProgressionChord& c, Selection& sel)
+    {
+        if (! q.insertChord (at, c, &sel))
+            return false;
+        if (! sel.sections.empty())
+            sel = Selection::chord (sel.sections.front(), 0);
+        return true;
+    }
+
+    //==========================================================================
+    // The next slot.
+
+    // The next slot continues the progression: after the last section's last chord, where it
+    // pushes nothing aside (a slot that followed the marker would move every chord after it at
+    // each click).
+    InsertPoint TimelinePanel::nextPoint() const
+    {
+        const int n = model.numSections();
+        return n == 0 ? InsertPoint::newSection (0) : InsertPoint::inSection (n - 1, (int) model.sections[(size_t) n - 1].chords.size());
+    }
+
+    void TimelinePanel::updateGhost()
+    {
+        const auto slot = nextSlotAt (model, nextPoint());
+        const bool wasOn = ! ghostChords.empty();
+        if (slot != ghostContext || homeKey != ghostKey || homeScale != ghostScale)
+        {
+            ghostContext = slot;
+            ghostKey = homeKey;
+            ghostScale = homeScale;
+            ghostChords = model.empty() ? std::vector<PaletteCell> {} : slotSuggestions (slot, homeKey, homeScale, beatsPerBar);
+            ghostIndex = 0;
+            wheelAccum = 0.0f;
+        }
+        else if (model.empty() && wasOn)
+        {
+            ghostChords.clear();
+        }
+        if (wasOn != ! ghostChords.empty())
+            updateScrollBar();
+    }
+
+    TimelineGhost TimelinePanel::ghostSlot() const
+    {
+        if (ghostChords.empty() || model.empty())
+            return {};
+        const int n = shown().numSections();
+        return { true, n == 0 ? InsertPoint::newSection (0) : InsertPoint::inSection (n - 1, (int) shown().sections[(size_t) n - 1].chords.size()),
+                 juce::jlimit (56.0, 120.0, defaultChordTicks * ppb / ticksPerBeat) };
+    }
+
+    juce::Rectangle<float> TimelinePanel::nextBounds() const
+    {
+        const auto l = layout();
+        if (! l.hasGhost)
+            return {};
+        const auto area = chordArea().toFloat();
+        return { (float) l.ghost.x0, area.getY(), (float) l.ghost.width(), area.getHeight() };
+    }
+
+    void TimelinePanel::cycleNext (int direction)
+    {
+        const int n = (int) ghostChords.size();
+        if (n == 0)
+            return;
+        ghostIndex = ((ghostIndex + (direction < 0 ? -1 : 1)) % n + n) % n;
+        updateTooltip (hovered);
+        repaint();
+    }
+
+    bool TimelinePanel::addNext (int index)
+    {
+        const int i = index < 0 ? ghostIndex : index;
+        if (i < 0 || i >= (int) ghostChords.size())
+            return false;
+        const InsertPoint at = nextPoint();
+        const ProgressionChord c = progressionChordFromCell (ghostChords[(size_t) i]);
+        return edit ("Add chord", [&] (ChordProgression& q, Selection& sel) { return insertSelectingChord (q, at, c, sel); });
+    }
+
+    void TimelinePanel::showNextMenu()
+    {
+        juce::PopupMenu menu;
+        menu.addSectionHeader ("Add next");
+        for (int i = 0; i < (int) ghostChords.size(); ++i)
+        {
+            const auto label = labelFor (progressionChordFromCell (ghostChords[(size_t) i]));
+            menu.addItem (juce::String::fromUTF8 (label.name.c_str()) + "  (" + juce::String::fromUTF8 (label.numeral.c_str()) + ")", true, i == ghostIndex,
+                          [self = juce::Component::SafePointer<TimelinePanel> (this), i] { if (self != nullptr) self->addNext (i); });
+        }
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
     }
 
     bool TimelinePanel::edit (const juce::String& label, const std::function<bool (ChordProgression&, Selection&)>& change)
@@ -246,17 +345,6 @@ namespace chordzimmer::ui
 
     //==========================================================================
     // Actions.
-
-    // A chord put in selects itself, also when it made a new section, so the marker goes after
-    // it and the next one joins it there.
-    static bool insertSelectingChord (ChordProgression& q, InsertPoint at, const ProgressionChord& c, Selection& sel)
-    {
-        if (! q.insertChord (at, c, &sel))
-            return false;
-        if (! sel.sections.empty())
-            sel = Selection::chord (sel.sections.front(), 0);
-        return true;
-    }
 
     bool TimelinePanel::addChord (const ProgressionChord& c)
     {
@@ -455,7 +543,7 @@ namespace chordzimmer::ui
         return g;
     }
 
-    TimelineLayout TimelinePanel::layout() const { return TimelineLayout::make (shown(), geometry()); }
+    TimelineLayout TimelinePanel::layout() const { return TimelineLayout::make (shown(), geometry(), ghostSlot()); }
 
     juce::Rectangle<float> TimelinePanel::chordBounds (ChordRef r) const
     {
@@ -707,6 +795,51 @@ namespace chordzimmer::ui
             }
         }
 
+        // The next slot: the suggestion faded, a dashed edge in its family's colour, its place
+        // among the others as dots.
+        if (l.hasGhost && ghostIndex < (int) ghostChords.size())
+        {
+            const auto& cell = ghostChords[(size_t) ghostIndex];
+            const auto slot = juce::Rectangle<float> ((float) l.ghost.x0, (float) chords.getY(), (float) l.ghost.width(), (float) chords.getHeight())
+                                  .reduced (2.0f, 4.0f);
+            const bool hot = hovered.kind == TimelineHit::Kind::Ghost;
+            const float radius = juce::jmin (night::controlRadius, slot.getWidth() * 0.5f);
+            juce::Path shape;
+            shape.addRoundedRectangle (slot, radius);
+            g.setGradientFill (juce::ColourGradient::horizontal (familyFrom (cell.family).withAlpha (hot ? 0.26f : 0.14f), slot.getX(),
+                                                                familyTo (cell.family).withAlpha (hot ? 0.26f : 0.14f), slot.getRight()));
+            g.fillPath (shape);
+            juce::Path dashed;
+            const float dash[] = { 4.0f, 3.0f };
+            juce::PathStrokeType (hot ? 1.6f : 1.2f).createDashedStroke (dashed, shape, dash, 2);
+            g.setColour (familyMid (cell.family).withAlpha (hot ? 0.95f : 0.7f));
+            g.fillPath (dashed);
+
+            const auto label = labelFor (progressionChordFromCell (cell));
+            auto text = slot.reduced (5.0f, 4.0f);
+            g.setColour (night::text.withAlpha (hot ? 0.95f : 0.7f));
+            g.setFont (headingFont (juce::jlimit (11.0f, 15.0f, text.getHeight() * 0.42f), true));
+            g.drawFittedText (juce::String::fromUTF8 (label.name.c_str()), text.removeFromTop (text.getHeight() * 0.56f).toNearestInt(),
+                              juce::Justification::centredBottom, 1, 0.6f);
+            g.setColour (night::text.withAlpha (hot ? 0.7f : 0.5f));
+            g.setFont (font (10.5f));
+            g.drawFittedText (juce::String::fromUTF8 (label.numeral.c_str()), text.toNearestInt(), juce::Justification::centredTop, 1, 0.6f);
+
+            const int n = (int) ghostChords.size();
+            for (int i = 0; i < n; ++i)
+            {
+                g.setColour (i == ghostIndex ? night::accent : colours::faint);
+                g.fillEllipse (slot.getRight() - 6.0f - (float) (n - i) * 4.5f, slot.getY() + 3.5f, 2.5f, 2.5f);
+            }
+            if (l.ghostSection < 0)
+            {
+                g.setColour (colours::faint);
+                g.setFont (font (10.0f));
+                g.drawText ("next", juce::Rectangle<float> (slot.getX() + 4.0f, (float) tabs.getY(), slot.getWidth() - 4.0f, (float) tabs.getHeight() - 2.0f),
+                            juce::Justification::centredLeft);
+            }
+        }
+
         // The insertion marker (dashed), or where a drag would drop (solid, with a "+" for a copy
         // or a palette chord).
         const auto markerLine = [&] (InsertPoint at, bool solid)
@@ -734,7 +867,7 @@ namespace chordzimmer::ui
         };
         if (dropping)
             markerLine (dropAt, true);
-        else if (drag == Drag::None && (hasKeyboardFocus (true) || ! prog.empty()))
+        else if (drag == Drag::None && ! (l.hasGhost && insertX (l, insertAt) == l.ghost.x0) && (hasKeyboardFocus (true) || ! prog.empty()))
             markerLine (insertAt, false);
 
         // The playhead: an amber line with a short fading trail.
@@ -760,6 +893,20 @@ namespace chordzimmer::ui
         const auto hit = hitAt (e.position);
         const bool isChord = hit.kind == TimelineHit::Kind::Chord || hit.kind == TimelineHit::Kind::ChordEdge;
         const bool isSection = hit.kind == TimelineHit::Kind::Section || hit.kind == TimelineHit::Kind::SectionEdge;
+
+        if (hit.kind == TimelineHit::Kind::Ghost)
+        {
+            pressed = hit;
+            drag = Drag::None;
+            if (e.mods.isPopupMenu())
+                showNextMenu();
+            else if (ghostIndex < (int) ghostChords.size())
+            {
+                processor.previewChord (progressionChordFromCell (ghostChords[(size_t) ghostIndex]));
+                previewing = true;
+            }
+            return;
+        }
 
         if (e.mods.isPopupMenu())
         {
@@ -918,7 +1065,14 @@ namespace chordzimmer::ui
     void TimelinePanel::updateTooltip (const TimelineHit& hit)
     {
         juce::String tip;
-        if (const auto* c = model.chord (hit.chord); c != nullptr && (hit.kind == TimelineHit::Kind::Chord || hit.kind == TimelineHit::Kind::ChordEdge))
+        if (hit.kind == TimelineHit::Kind::Ghost && ghostIndex < (int) ghostChords.size())
+        {
+            const auto label = labelFor (progressionChordFromCell (ghostChords[(size_t) ghostIndex]));
+            tip << "Next: " << juce::String::fromUTF8 (label.name.c_str()) << " (" << juce::String::fromUTF8 (label.numeral.c_str()) << "), "
+                << (ghostIndex + 1) << " of " << (int) ghostChords.size()
+                << ". Click to hear it, double-click to add it; scroll for the others, right-click for the list.";
+        }
+        else if (const auto* c = model.chord (hit.chord); c != nullptr && (hit.kind == TimelineHit::Kind::Chord || hit.kind == TimelineHit::Kind::ChordEdge))
         {
             const auto label = labelFor (*c);
             tip << juce::String::fromUTF8 (label.name.c_str()) << " (" << juce::String::fromUTF8 (label.numeral.c_str()) << "), "
@@ -940,6 +1094,11 @@ namespace chordzimmer::ui
         const auto hit = hitAt (e.position);
         if (hit.kind == TimelineHit::Kind::Section)
             startRenaming (hit.section);
+        else if (hit.kind == TimelineHit::Kind::Ghost)
+        {
+            endPreview();
+            addNext();
+        }
     }
 
     void TimelinePanel::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
@@ -953,6 +1112,19 @@ namespace chordzimmer::ui
             scrollTo (scroll + (before.origin - z.origin));   // origin = chord area + 8 - scroll
             if (onZoom)
                 onZoom (ppb);
+            return;
+        }
+        // Up and down on the next slot step through its suggestions (a notch at a time; a
+        // trackpad's smooth scroll once per quarter).
+        if (w.deltaY != 0.0f && std::abs (w.deltaY) >= std::abs (w.deltaX) && hitAt (e.position).kind == TimelineHit::Kind::Ghost)
+        {
+            wheelAccum += w.deltaY;
+            const float step = w.isSmooth ? 0.25f : 0.0f;
+            if (std::abs (wheelAccum) > step)
+            {
+                cycleNext (wheelAccum > 0.0f ? -1 : 1);
+                wheelAccum = 0.0f;
+            }
             return;
         }
         const float delta = w.deltaX != 0.0f ? w.deltaX : w.deltaY;

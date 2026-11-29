@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.0 (2026-11-29): the next slot
+
+- **The next slot:** a faded chord with a dashed edge after the timeline's last chord suggests
+  what comes next. Click it to hear it, double-click to add it (the slot then moves on after
+  it), scroll up or down on it for the other four, right-click for the list; a palette chord
+  dropped on it goes there. Its dots show which of the five it is. The suggestions are always
+  in the home key and never on the root of the chord before (or after) them. They start from
+  Next ▸'s list for the chord before, with three rules on top: in the bar that ends each 4
+  bars of a section it closes the phrase (the tonic after V or vii°, else V); otherwise the chord
+  two back isn't first (C G suggests Am before C); and on an empty start, I vi IV V ii. It
+  stays at the end, so selecting a chord never moves the others.
+- **Next ▸** (Relations) no longer suggests a chord on the focus's own root: after Cm or C7 in
+  C major, C isn't offered.
+- `core/model/NextSlot.h` (`nextSlotAt`, `slotSuggestions`), room for the slot in
+  `TimelineLayout` (`TimelineGhost`), `test_next`; the snapshot test's next-slot checks and the
+  `editor-next` reference.
+
 ## 1.2.1 (2026-11-25)
 
 The first version published as a GitHub release, as a universal macOS zip (signed ad hoc, not

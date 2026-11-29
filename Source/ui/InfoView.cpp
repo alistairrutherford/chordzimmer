@@ -40,7 +40,7 @@ namespace chordzimmer::ui
             { "ui.matchOpen", "Open .mid", "Opens a .mid file: its melody (the notes outside its chords) is what's matched, until Clear." },
             { "display.import", "MIDI file", "Drop a .mid on the timeline for its chords (its markers become sections), or on Match for its melody." },
             { "display.timeline", "Timeline",
-              "Sections of chords. Drag a chord or tab to move it (Alt: copy), its edge to resize; Shift-click selects more; right-click for more." },
+              "Sections of chords: drag to move (Alt: copy) or resize, Shift-click selects more, right-click for more. The dashed chord at the end suggests the next: double-click adds it." },
 
             // ---- The palette -----------------------------------------------------------------
             { "ui.relations", "Relations", "Shows how each chord relates to the one last clicked or selected: its function (V/vi, IV, rel, sub), notes in common (dots), voices' moves." },
