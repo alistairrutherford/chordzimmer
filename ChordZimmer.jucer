@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <JUCERPROJECT id="CzimPj" name="ChordZimmer" projectType="audioplug" useAppConfig="0"
-              addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1" version="1.8.0"
+              addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1" version="1.9.0"
               companyName="Alistair Rutherford" companyWebsite="https://github.com/alistairrutherford/chordzimmer"
               bundleIdentifier="com.alistairrutherford.chordzimmer"
               pluginFormats="buildVST3,buildStandalone" pluginCharacteristicsValue="pluginIsSynth,pluginWantsMidiIn,pluginProducesMidiOut"
@@ -93,6 +93,7 @@
         <FILE id="csF060" name="PresetBar.cpp" compile="1" resource="0" file="Source/ui/PresetBar.cpp"/>
         <FILE id="czF401" name="TimelinePanel.h" compile="0" resource="0" file="Source/ui/TimelinePanel.h"/>
         <FILE id="czF402" name="TimelinePanel.cpp" compile="1" resource="0" file="Source/ui/TimelinePanel.cpp"/>
+        <FILE id="czF407" name="PianoRoll.cpp" compile="1" resource="0" file="Source/ui/PianoRoll.cpp"/>
         <FILE id="czF403" name="PalettePanel.h" compile="0" resource="0" file="Source/ui/PalettePanel.h"/>
         <FILE id="czF404" name="PalettePanel.cpp" compile="1" resource="0" file="Source/ui/PalettePanel.cpp"/>
         <FILE id="czF405" name="NavigatorBar.h" compile="0" resource="0" file="Source/ui/NavigatorBar.h"/>

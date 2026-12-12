@@ -21,6 +21,7 @@
         <FILE id="snF010" name="PresetBar.cpp" compile="1" resource="0" file="../../Source/ui/PresetBar.cpp"/>
         <FILE id="snF011" name="InfoView.cpp" compile="1" resource="0" file="../../Source/ui/InfoView.cpp"/>
         <FILE id="snF012" name="TimelinePanel.cpp" compile="1" resource="0" file="../../Source/ui/TimelinePanel.cpp"/>
+        <FILE id="snF018" name="PianoRoll.cpp" compile="1" resource="0" file="../../Source/ui/PianoRoll.cpp"/>
         <FILE id="snF013" name="PalettePanel.cpp" compile="1" resource="0" file="../../Source/ui/PalettePanel.cpp"/>
         <FILE id="snF014" name="NavigatorBar.cpp" compile="1" resource="0" file="../../Source/ui/NavigatorBar.cpp"/>
         <FILE id="snF015" name="MatchPanel.cpp" compile="1" resource="0" file="../../Source/ui/MatchPanel.cpp"/>

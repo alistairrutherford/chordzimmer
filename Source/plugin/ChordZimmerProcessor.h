@@ -165,6 +165,9 @@ namespace chordzimmer
         // the last.
         void previewChord (const ProgressionChord& chord, double beats = 0.0) noexcept;
         void endPreview() noexcept;
+        // 1.9: one melody note heard (the piano roll's keyboard, a velocity edit), on the melody's
+        // channel 2 past the effects, for `beats` at the host's tempo.
+        void previewNote (int pitch, int velocity, double beats = 0.5) noexcept;
 
         // The progression as the state and presets save it (progressionToText in a PROGRESSION
         // child), and back: missing or unreadable text comes back empty.
@@ -341,6 +344,12 @@ namespace chordzimmer
         SnapshotExchange<Timeline> timelineForAudio;     // written under progressionLock
         void publishTimeline();                          // under progressionLock
 
+        struct NotePreview { int16_t pitch = -1; uint8_t velocity = 100; float beats = 0.5f; };
+        std::array<NotePreview, 32> notePreviews {};
+        juce::AbstractFifo notePreviewFifo { 32 };
+        std::array<int64_t, 128> notePreviewLeft {};   // samples until each previewed note ends (0: none)
+        std::atomic<bool> notePreviewsEnd { false };
+        void playNotePreviews (const Transport&, int numSamples, bool bypassed) noexcept;
         std::array<PreviewRequest, 32> previewRequests {};
         juce::AbstractFifo previewFifo { 32 };
         void pushPreview (const PreviewRequest&) noexcept;

@@ -7,7 +7,7 @@ key; **borrowing** around the circle of fifths and from parallel modes; a sectio
 MIDI clips. It makes no sound itself: it sends MIDI to an instrument on another track.
 It's a fork of [ChordMonkey](../chordmonkey). The plan and its status are in [PLAN.md](PLAN.md).
 
-**Version 1.8.0** (2026-12-12: ChordZimmer Track, a linked companion plug-in; 1.7.0 added the melody lane; 1.6.0 added the two-key palette; 1.5.0 added the guide keyboard; 1.4.0 added Relations lenses; 1.3.0 added the next slot; 1.2.1 made the playing chord stand out; 1.2.0 added Follow; 1.1.0 tuned the MIDI import on real files; 1.0.0 finished PLAN.md's phases). What changed:
+**Version 1.9.0** (2026-12-12: the piano roll; 1.8.0 added ChordZimmer Track, a linked companion plug-in; 1.7.0 added the melody lane; 1.6.0 added the two-key palette; 1.5.0 added the guide keyboard; 1.4.0 added Relations lenses; 1.3.0 added the next slot; 1.2.1 made the playing chord stand out; 1.2.0 added Follow; 1.1.0 tuned the MIDI import on real files; 1.0.0 finished PLAN.md's phases). What changed:
 [CHANGELOG.md](CHANGELOG.md).
 
 ![The ChordZimmer editor in the Night Studio theme](docs/editor.png)
@@ -60,6 +60,16 @@ It's a fork of [ChordMonkey](../chordmonkey). The plan and its status are in [PL
   extension, grey in key, rose out of key. It plays with the timeline on MIDI channel 2. Right-
   click for **ghost notes** from a `.mid` (a tune to trace, drawn faint; *Keep ghost notes as
   melody* turns them into notes), and **Drag melody** carries the notes out as a clip of their own.
+- **The piano roll** (the melody lane since 1.9): drag its bottom edge for more room (the window
+  grows with it); a keyboard down its left (click a key to hear it); the wheel scrolls its pitches,
+  Alt+wheel (or pinch with Alt, or Alt-Cmd +/−) zooms them. Select notes with a click, Shift-click
+  and a box (Shift-drag on empty space); drag them together (Alt-drag for a copy), drag either
+  edge to resize them. With the roll last clicked: Cmd-C / X, Cmd-V at the mouse (an amber mark
+  on the roll's top edge shows where), Cmd-D, Cmd-A, Delete, the arrows (a snap step; ↑ ↓ a
+  semitone, Shift an octave). **Velocity** (beside Drag melody): drag notes up or down for their
+  velocity, and the one held plays at it when you let go. Right-click a note among several
+  selected for a **chord from the notes** with it as the root, set over the chord under them or
+  added at the marker.
 - **Drag MIDI** (the timeline's title row): the selection, or everything, as a MIDI clip with the
   section names as markers. And the other way: **Import MIDI…** (beside it) opens a `.mid` and puts
   its chords in at the insertion marker (its markers become sections; drum parts are left out, on
@@ -114,7 +124,7 @@ Tests/run_bench.sh
 ```
 
 - `run_tests.sh`: the core tests (plain C++, no JUCE): theory, palette, navigator, progression,
-  timeline gestures, playback, Match, Relations, export, the melody lane, the link and the Track.
+  timeline gestures, playback, Match, Relations, export, the melody lane and piano roll, the link and the Track.
 - `install.sh --validate`: builds the VST3 and the Standalone, and the ChordZimmer Track VST3
   (`ChordZimmerTrack.jucer`), (Release, universal), signs them ad hoc, installs them in
   `~/Library/Audio/Plug-Ins/VST3` and `~/Applications`, and runs `pluginval` at strictness 10 on

@@ -19,6 +19,7 @@
 
 #include "../midiio/MidiImport.h"
 #include "../theory/Guide.h"
+#include "ChordFromNotes.h"
 #include "Progression.h"
 #include <algorithm>
 #include <cstdint>
@@ -162,6 +163,225 @@ namespace chordzimmer
             return false;
         p.ghosts = std::move (ghosts);
         return true;
+    }
+
+    //==========================================================================
+    // The piano roll (1.9): edits on several notes at once. A note is named by its value (start
+    // and pitch pick out one: two notes of a pitch never overlap), so a selection survives the
+    // re-sorting an edit does. Each returns the notes as they landed (the new selection), empty
+    // when nothing changed. A group moves, copies and resizes as a whole: its shift is held back
+    // where one of its notes would leave the timeline or the MIDI range, so its shape stays.
+
+    // Where `n` is in the melody (start and pitch), or -1.
+    inline int findMelodyNote (const ChordProgression& p, const MelodyNote& n) noexcept
+    {
+        for (int i = 0; i < (int) p.melody.size(); ++i)
+            if (p.melody[(size_t) i].start == n.start && p.melody[(size_t) i].pitch == n.pitch)
+                return i;
+        return -1;
+    }
+
+    // The ones of `which` still in the melody, as they are there now.
+    inline std::vector<MelodyNote> presentMelodyNotes (const ChordProgression& p, const std::vector<MelodyNote>& which)
+    {
+        std::vector<MelodyNote> out;
+        for (const auto& n : which)
+            if (const int i = findMelodyNote (p, n); i >= 0)
+                if (std::find (out.begin(), out.end(), p.melody[(size_t) i]) == out.end())
+                    out.push_back (p.melody[(size_t) i]);
+        melody_detail::sort (out);
+        return out;
+    }
+
+    namespace melody_detail
+    {
+        // Takes `which` out (unless `keep`), then puts `change (n)` of each in, in order.
+        template <class Change>
+        std::vector<MelodyNote> transform (ChordProgression& p, const std::vector<MelodyNote>& which, bool keep, Change change)
+        {
+            const auto present = presentMelodyNotes (p, which);
+            if (present.empty())
+                return {};
+            auto melody = p.melody;
+            if (! keep)
+                for (const auto& n : present)
+                    melody.erase (std::find (melody.begin(), melody.end(), n));
+            std::vector<MelodyNote> placed;
+            for (const auto& n : present)
+            {
+                const auto m = clamped (change (n));
+                if (place (melody, m, maxMelodyNotes) >= 0)
+                    placed.push_back (m);
+            }
+            // Later notes may have cut earlier ones of the group short: report them as they are.
+            std::vector<MelodyNote> landed;
+            for (const auto& m : placed)
+                for (const auto& x : melody)
+                    if (x.start == m.start && x.pitch == m.pitch)
+                    {
+                        landed.push_back (x);
+                        break;
+                    }
+            if (melody == p.melody)
+                return {};
+            p.melody = std::move (melody);
+            sort (landed);
+            return landed;
+        }
+
+        // `dt` and `dp` held back so every note of `notes` stays on the timeline and in range.
+        inline void limitShift (const std::vector<MelodyNote>& notes, int& dt, int& dp) noexcept
+        {
+            int first = maxMelodyTick, low = 127, high = 0;
+            for (const auto& n : notes)
+            {
+                first = std::min (first, n.start);
+                low = std::min (low, (int) n.pitch);
+                high = std::max (high, (int) n.pitch);
+            }
+            dt = std::max (dt, -first);
+            dp = std::clamp (dp, minMelodyPitch - low, maxMelodyPitch - high);
+        }
+    }
+
+    inline std::vector<MelodyNote> moveMelodyNotes (ChordProgression& p, const std::vector<MelodyNote>& which, int dt, int dp)
+    {
+        const auto present = presentMelodyNotes (p, which);
+        melody_detail::limitShift (present, dt, dp);
+        if (dt == 0 && dp == 0)
+            return {};
+        return melody_detail::transform (p, present, false, [=] (MelodyNote n)
+        {
+            n.start += dt;
+            n.pitch = (uint8_t) ((int) n.pitch + dp);
+            return n;
+        });
+    }
+
+    // Copies of `which`, `dt` later and `dp` higher (an Alt-drag); the copies are returned.
+    inline std::vector<MelodyNote> duplicateMelodyNotes (ChordProgression& p, const std::vector<MelodyNote>& which, int dt, int dp)
+    {
+        const auto present = presentMelodyNotes (p, which);
+        melody_detail::limitShift (present, dt, dp);
+        if (dt == 0 && dp == 0)
+            return {};
+        return melody_detail::transform (p, present, true, [=] (MelodyNote n)
+        {
+            n.start += dt;
+            n.pitch = (uint8_t) ((int) n.pitch + dp);
+            return n;
+        });
+    }
+
+    // Each note's start (`fromStart`, its end staying put) or end moved by `delta` ticks, none
+    // shorter than `minTicks`, none starting before the timeline.
+    inline std::vector<MelodyNote> resizeMelodyNotes (ChordProgression& p, const std::vector<MelodyNote>& which, bool fromStart, int delta,
+                                                      int minTicks = 1)
+    {
+        minTicks = std::max (1, minTicks);
+        return melody_detail::transform (p, which, false, [=] (MelodyNote n)
+        {
+            if (fromStart)
+            {
+                const int end = n.end();
+                n.start = std::clamp (n.start + delta, 0, std::max (0, end - std::min (minTicks, n.ticks)));
+                n.ticks = end - n.start;
+            }
+            else
+                n.ticks = std::max (std::min (minTicks, n.ticks), n.ticks + delta);
+            return n;
+        });
+    }
+
+    // Each note's velocity moved by `delta` (1 … 127).
+    inline std::vector<MelodyNote> changeMelodyVelocity (ChordProgression& p, const std::vector<MelodyNote>& which, int delta)
+    {
+        return melody_detail::transform (p, which, false, [=] (MelodyNote n)
+        {
+            n.velocity = (uint8_t) std::clamp ((int) n.velocity + delta, 1, 127);
+            return n;
+        });
+    }
+
+    inline bool removeMelodyNotes (ChordProgression& p, const std::vector<MelodyNote>& which)
+    {
+        const auto present = presentMelodyNotes (p, which);
+        for (const auto& n : present)
+            p.melody.erase (std::find (p.melody.begin(), p.melody.end(), n));
+        return ! present.empty();
+    }
+
+    // The notes touching ticks [from, to) with pitches low … high (a selection box).
+    inline std::vector<MelodyNote> melodyNotesIn (const ChordProgression& p, int from, int to, int low, int high)
+    {
+        if (to < from) std::swap (from, to);
+        if (high < low) std::swap (low, high);
+        std::vector<MelodyNote> out;
+        for (const auto& n : p.melody)
+            if (n.start < std::max (to, from + 1) && n.end() > from && n.pitch >= low && n.pitch <= high)
+                out.push_back (n);
+        return out;
+    }
+
+    // Copied notes: their starts from the earliest's, pitches as they were.
+    struct MelodyClip
+    {
+        std::vector<MelodyNote> notes;
+        int length = 0;                   // to the last end
+
+        bool empty() const noexcept { return notes.empty(); }
+    };
+
+    inline MelodyClip copyMelodyNotes (const ChordProgression& p, const std::vector<MelodyNote>& which)
+    {
+        MelodyClip clip;
+        clip.notes = presentMelodyNotes (p, which);
+        if (clip.notes.empty())
+            return clip;
+        const int first = clip.notes.front().start;
+        for (auto& n : clip.notes)
+        {
+            n.start -= first;
+            clip.length = std::max (clip.length, n.end());
+        }
+        return clip;
+    }
+
+    // `clip` with its first note at `at`, over what's there; the pasted notes.
+    inline std::vector<MelodyNote> pasteMelodyNotes (ChordProgression& p, const MelodyClip& clip, int at)
+    {
+        if (clip.empty())
+            return {};
+        auto melody = p.melody;
+        std::vector<MelodyNote> placed;
+        for (auto n : clip.notes)
+        {
+            n.start += std::max (0, at);
+            n = melody_detail::clamped (n);
+            if (melody_detail::place (melody, n, maxMelodyNotes) < 0)
+                break;
+            placed.push_back (n);
+        }
+        if (melody == p.melody)
+            return {};
+        p.melody = std::move (melody);
+        return presentMelodyNotes (p, placed);
+    }
+
+    // The chord of `notes`' pitch classes with `rootPitch`'s as its root and the lowest note as
+    // its bass (Chord-from-notes' rules), `ticks` long; an empty chord for no notes.
+    inline ProgressionChord chordFromMelodyNotes (const std::vector<MelodyNote>& notes, int rootPitch, int ticks = defaultChordTicks)
+    {
+        unsigned mask = 0;
+        int lowest = 128;
+        for (const auto& n : notes)
+        {
+            mask |= 1u << (n.pitch % 12);
+            lowest = std::min (lowest, (int) n.pitch);
+        }
+        if (mask == 0 || rootPitch < 0)
+            return {};
+        return chordFromNotes (mask, rootPitch % 12, lowest % 12, ticks);
     }
 
     //==========================================================================

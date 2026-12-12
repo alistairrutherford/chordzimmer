@@ -29,6 +29,7 @@
 		4638EA9C0221D887F997DCE5 /* include_juce_core_CompilationTime.cpp */ = {isa = PBXBuildFile; fileRef = 3C6B981FD0F214FC6DD9909A; };
 		4B9AF69B4B5974729AFA60FE /* RecentFilesMenuTemplate.nib */ = {isa = PBXBuildFile; fileRef = 43EE9DCC49A09DDE55E7EB89; };
 		4BCE786BB8E4E1CB200B274D /* QuartzCore.framework */ = {isa = PBXBuildFile; fileRef = E59D919E14ED9F41F6E91898; };
+		55FA1035C4036AE6A3930C9B /* PianoRoll.cpp */ = {isa = PBXBuildFile; fileRef = 0EF53E516185243C0A5C7F9F; };
 		5BE7756F45DD454293FBCABB /* include_juce_audio_processors_headless_lv2_libs.cpp */ = {isa = PBXBuildFile; fileRef = 553B64C972C2A47C71EB24C6; };
 		5CB586F0AD09426421B87CE2 /* TimelinePanel.cpp */ = {isa = PBXBuildFile; fileRef = 67288FC4A381485FCA3027EC; };
 		5E06F21A57444DE4DB33948B /* ParamControl.cpp */ = {isa = PBXBuildFile; fileRef = C90D134F9804F856ED40B849; };
@@ -69,6 +70,7 @@
 		0A6C87B4B2EC9B90AB86BA8F /* NavigatorBar.cpp */ /* NavigatorBar.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = NavigatorBar.cpp; path = ../../../../Source/ui/NavigatorBar.cpp; sourceTree = SOURCE_ROOT; };
 		0AA5DC263A765C305D66C144 /* include_juce_core.mm */ /* include_juce_core.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = include_juce_core.mm; path = ../../JuceLibraryCode/include_juce_core.mm; sourceTree = SOURCE_ROOT; };
 		0C2D528441819F1706264DF8 /* CoreAudioKit.framework */ /* CoreAudioKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreAudioKit.framework; path = System/Library/Frameworks/CoreAudioKit.framework; sourceTree = SDKROOT; };
+		0EF53E516185243C0A5C7F9F /* PianoRoll.cpp */ /* PianoRoll.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = PianoRoll.cpp; path = ../../../../Source/ui/PianoRoll.cpp; sourceTree = SOURCE_ROOT; };
 		0FE4C2A5608E97EB2E9EA941 /* PresetBar.cpp */ /* PresetBar.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = PresetBar.cpp; path = ../../../../Source/ui/PresetBar.cpp; sourceTree = SOURCE_ROOT; };
 		1AFA9E4B178E42DCF1B7BAA5 /* include_juce_audio_formats.mm */ /* include_juce_audio_formats.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = include_juce_audio_formats.mm; path = ../../JuceLibraryCode/include_juce_audio_formats.mm; sourceTree = SOURCE_ROOT; };
 		25C18263A46EA0FE0D127FCC /* ConsoleApp */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = ChordZimmerSnapshot; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -223,6 +225,7 @@
 				0FE4C2A5608E97EB2E9EA941,
 				D2EA7187949F3EB93A333155,
 				67288FC4A381485FCA3027EC,
+				0EF53E516185243C0A5C7F9F,
 				2AA0BCC827464ADAD912958D,
 				0A6C87B4B2EC9B90AB86BA8F,
 				65921BD37B374839BB6ABB93,
@@ -390,6 +393,7 @@
 				76872A9090591229476CEA33,
 				624547A710C0430A6DEEF6DF,
 				5CB586F0AD09426421B87CE2,
+				55FA1035C4036AE6A3930C9B,
 				20FB574C434CDC554E4A4D9A,
 				BE8F6C2A02B7BB7EB831675A,
 				0686E6E63C14ADBB47C6B430,

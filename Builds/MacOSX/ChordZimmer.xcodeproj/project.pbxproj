@@ -52,6 +52,7 @@
 		81EF4FE6B989493663EFB03A /* InfoView.cpp */ = {isa = PBXBuildFile; fileRef = 774B652051740EB06EC3C8C4; };
 		84F8A1F837AC8BBCBBC74BC0 /* include_juce_audio_processors_headless.mm */ = {isa = PBXBuildFile; fileRef = A65438E72581383694ACDB88; };
 		85D2FA25A94BF2F3E5D87F6B /* include_juce_events.mm */ = {isa = PBXBuildFile; fileRef = E7EDE25330123E0D593FE668; };
+		86D429985903912A36B6D6F3 /* PianoRoll.cpp */ = {isa = PBXBuildFile; fileRef = A86CC35B027E83DA07E68CA4; };
 		960FA51EDDC4A7E310B786CE /* include_juce_gui_basics_2.cpp */ = {isa = PBXBuildFile; fileRef = 4F0C94DCDCC185533D75EEC8; };
 		989B4DC65EC2F8E7DA17175C /* include_juce_audio_utils.mm */ = {isa = PBXBuildFile; fileRef = 1D6931EA98141AE5FD66B26E; };
 		A18203843FF0416689434A0A /* include_juce_gui_extra.mm */ = {isa = PBXBuildFile; fileRef = CD15CF180B7F9803F368441A; };
@@ -181,6 +182,7 @@
 		A3E39E9FEABA1771C95A84B7 /* include_juce_graphics_Harfbuzz.cpp */ /* include_juce_graphics_Harfbuzz.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = include_juce_graphics_Harfbuzz.cpp; path = ../../JuceLibraryCode/include_juce_graphics_Harfbuzz.cpp; sourceTree = SOURCE_ROOT; };
 		A41BDF5DA04A68762FAE77F5 /* ChordSets.h */ /* ChordSets.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = ChordSets.h; path = ../../Source/core/model/ChordSets.h; sourceTree = SOURCE_ROOT; };
 		A65438E72581383694ACDB88 /* include_juce_audio_processors_headless.mm */ /* include_juce_audio_processors_headless.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = include_juce_audio_processors_headless.mm; path = ../../JuceLibraryCode/include_juce_audio_processors_headless.mm; sourceTree = SOURCE_ROOT; };
+		A86CC35B027E83DA07E68CA4 /* PianoRoll.cpp */ /* PianoRoll.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = PianoRoll.cpp; path = ../../Source/ui/PianoRoll.cpp; sourceTree = SOURCE_ROOT; };
 		ACAB308CBBA013A0F1064C51 /* include_juce_gui_basics_4.cpp */ /* include_juce_gui_basics_4.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = include_juce_gui_basics_4.cpp; path = ../../JuceLibraryCode/include_juce_gui_basics_4.cpp; sourceTree = SOURCE_ROOT; };
 		AF717240477B4AB40C3BF355 /* juce_audio_utils */ /* juce_audio_utils */ = {isa = PBXFileReference; lastKnownFileType = folder; name = juce_audio_utils; path = /Users/alistairrutherford/Development/JUCE/modules/juce_audio_utils; sourceTree = "<absolute>"; };
 		AF754FB7CD3C9CB3903CB002 /* juce_audio_processors_headless */ /* juce_audio_processors_headless */ = {isa = PBXFileReference; lastKnownFileType = folder; name = juce_audio_processors_headless; path = /Users/alistairrutherford/Development/JUCE/modules/juce_audio_processors_headless; sourceTree = "<absolute>"; };
@@ -387,6 +389,7 @@
 				EC5AD9C37DCD723D1F57BA9B,
 				09D6F9A50382CF63A60F0BBD,
 				530C5821EA86FBCF2928D51B,
+				A86CC35B027E83DA07E68CA4,
 				7B44A4C4BE642C337668DC6E,
 				19206889C423E693753B0CDB,
 				FA17A84D1D3FE2FEF5A6228B,
@@ -911,6 +914,7 @@
 				C57B337CA1746E99F433D649,
 				DF8D9944A692CA102D6BB466,
 				EFEBBF043E72ABFCD345B2F2,
+				86D429985903912A36B6D6F3,
 				FF98579CDA348B4EE7D1313C,
 				3A56EAF36687C88769A4CD8E,
 				646A96FBCFE984CC83CC6386,
@@ -1034,9 +1038,9 @@
 					"JucePlugin_ProducesMidiOutput=1",
 					"JucePlugin_IsMidiEffect=0",
 					"JucePlugin_EditorRequiresKeyboardFocus=0",
-					"JucePlugin_Version=1.8.0",
-					"JucePlugin_VersionCode=0x10800",
-					"JucePlugin_VersionString=\\\"1.8.0\\\"",
+					"JucePlugin_Version=1.9.0",
+					"JucePlugin_VersionCode=0x10900",
+					"JucePlugin_VersionString=\\\"1.9.0\\\"",
 					"JucePlugin_VSTUniqueID=JucePlugin_PluginCode",
 					"JucePlugin_VSTCategory=kPlugCategSynth",
 					"JucePlugin_Vst3Category=\\\"Instrument|Tools\\\"",
@@ -1060,12 +1064,12 @@
 					"JucePlugin_ARAContentTypes=0",
 					"JucePlugin_ARATransformationFlags=0",
 					"JucePlugin_ARAFactoryID=\\\"com.AlistairRutherford.ChordZimmer.factory\\\"",
-					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.8.0\\\"",
+					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.9.0\\\"",
 					"JucePlugin_ARACompatibleArchiveIDs=\\\"\\\"",
 					"JUCE_STANDALONE_APPLICATION=JucePlugin_Build_Standalone",
 					"JUCER_XCODE_MAC_F6D2F4CF=1",
-					"JUCE_APP_VERSION=1.8.0",
-					"JUCE_APP_VERSION_HEX=0x10800",
+					"JUCE_APP_VERSION=1.9.0",
+					"JUCE_APP_VERSION_HEX=0x10900",
 				);
 				GCC_VERSION = com.apple.compilers.llvm.clang.1_0;
 				HEADER_SEARCH_PATHS = (
@@ -1150,9 +1154,9 @@
 					"JucePlugin_ProducesMidiOutput=1",
 					"JucePlugin_IsMidiEffect=0",
 					"JucePlugin_EditorRequiresKeyboardFocus=0",
-					"JucePlugin_Version=1.8.0",
-					"JucePlugin_VersionCode=0x10800",
-					"JucePlugin_VersionString=\\\"1.8.0\\\"",
+					"JucePlugin_Version=1.9.0",
+					"JucePlugin_VersionCode=0x10900",
+					"JucePlugin_VersionString=\\\"1.9.0\\\"",
 					"JucePlugin_VSTUniqueID=JucePlugin_PluginCode",
 					"JucePlugin_VSTCategory=kPlugCategSynth",
 					"JucePlugin_Vst3Category=\\\"Instrument|Tools\\\"",
@@ -1176,12 +1180,12 @@
 					"JucePlugin_ARAContentTypes=0",
 					"JucePlugin_ARATransformationFlags=0",
 					"JucePlugin_ARAFactoryID=\\\"com.AlistairRutherford.ChordZimmer.factory\\\"",
-					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.8.0\\\"",
+					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.9.0\\\"",
 					"JucePlugin_ARACompatibleArchiveIDs=\\\"\\\"",
 					"JUCE_STANDALONE_APPLICATION=JucePlugin_Build_Standalone",
 					"JUCER_XCODE_MAC_F6D2F4CF=1",
-					"JUCE_APP_VERSION=1.8.0",
-					"JUCE_APP_VERSION_HEX=0x10800",
+					"JUCE_APP_VERSION=1.9.0",
+					"JUCE_APP_VERSION_HEX=0x10900",
 					"JUCE_SHARED_CODE=1",
 				);
 				GCC_VERSION = com.apple.compilers.llvm.clang.1_0;
@@ -1268,9 +1272,9 @@
 					"JucePlugin_ProducesMidiOutput=1",
 					"JucePlugin_IsMidiEffect=0",
 					"JucePlugin_EditorRequiresKeyboardFocus=0",
-					"JucePlugin_Version=1.8.0",
-					"JucePlugin_VersionCode=0x10800",
-					"JucePlugin_VersionString=\\\"1.8.0\\\"",
+					"JucePlugin_Version=1.9.0",
+					"JucePlugin_VersionCode=0x10900",
+					"JucePlugin_VersionString=\\\"1.9.0\\\"",
 					"JucePlugin_VSTUniqueID=JucePlugin_PluginCode",
 					"JucePlugin_VSTCategory=kPlugCategSynth",
 					"JucePlugin_Vst3Category=\\\"Instrument|Tools\\\"",
@@ -1294,12 +1298,12 @@
 					"JucePlugin_ARAContentTypes=0",
 					"JucePlugin_ARATransformationFlags=0",
 					"JucePlugin_ARAFactoryID=\\\"com.AlistairRutherford.ChordZimmer.factory\\\"",
-					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.8.0\\\"",
+					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.9.0\\\"",
 					"JucePlugin_ARACompatibleArchiveIDs=\\\"\\\"",
 					"JUCE_STANDALONE_APPLICATION=JucePlugin_Build_Standalone",
 					"JUCER_XCODE_MAC_F6D2F4CF=1",
-					"JUCE_APP_VERSION=1.8.0",
-					"JUCE_APP_VERSION_HEX=0x10800",
+					"JUCE_APP_VERSION=1.9.0",
+					"JUCE_APP_VERSION_HEX=0x10900",
 				);
 				GCC_VERSION = com.apple.compilers.llvm.clang.1_0;
 				HEADER_SEARCH_PATHS = (
@@ -1434,9 +1438,9 @@
 					"JucePlugin_ProducesMidiOutput=1",
 					"JucePlugin_IsMidiEffect=0",
 					"JucePlugin_EditorRequiresKeyboardFocus=0",
-					"JucePlugin_Version=1.8.0",
-					"JucePlugin_VersionCode=0x10800",
-					"JucePlugin_VersionString=\\\"1.8.0\\\"",
+					"JucePlugin_Version=1.9.0",
+					"JucePlugin_VersionCode=0x10900",
+					"JucePlugin_VersionString=\\\"1.9.0\\\"",
 					"JucePlugin_VSTUniqueID=JucePlugin_PluginCode",
 					"JucePlugin_VSTCategory=kPlugCategSynth",
 					"JucePlugin_Vst3Category=\\\"Instrument|Tools\\\"",
@@ -1460,12 +1464,12 @@
 					"JucePlugin_ARAContentTypes=0",
 					"JucePlugin_ARATransformationFlags=0",
 					"JucePlugin_ARAFactoryID=\\\"com.AlistairRutherford.ChordZimmer.factory\\\"",
-					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.8.0\\\"",
+					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.9.0\\\"",
 					"JucePlugin_ARACompatibleArchiveIDs=\\\"\\\"",
 					"JUCE_STANDALONE_APPLICATION=JucePlugin_Build_Standalone",
 					"JUCER_XCODE_MAC_F6D2F4CF=1",
-					"JUCE_APP_VERSION=1.8.0",
-					"JUCE_APP_VERSION_HEX=0x10800",
+					"JUCE_APP_VERSION=1.9.0",
+					"JUCE_APP_VERSION_HEX=0x10900",
 				);
 				GCC_VERSION = com.apple.compilers.llvm.clang.1_0;
 				GENERATE_PKGINFO_FILE = YES;
@@ -1554,9 +1558,9 @@
 					"JucePlugin_ProducesMidiOutput=1",
 					"JucePlugin_IsMidiEffect=0",
 					"JucePlugin_EditorRequiresKeyboardFocus=0",
-					"JucePlugin_Version=1.8.0",
-					"JucePlugin_VersionCode=0x10800",
-					"JucePlugin_VersionString=\\\"1.8.0\\\"",
+					"JucePlugin_Version=1.9.0",
+					"JucePlugin_VersionCode=0x10900",
+					"JucePlugin_VersionString=\\\"1.9.0\\\"",
 					"JucePlugin_VSTUniqueID=JucePlugin_PluginCode",
 					"JucePlugin_VSTCategory=kPlugCategSynth",
 					"JucePlugin_Vst3Category=\\\"Instrument|Tools\\\"",
@@ -1580,12 +1584,12 @@
 					"JucePlugin_ARAContentTypes=0",
 					"JucePlugin_ARATransformationFlags=0",
 					"JucePlugin_ARAFactoryID=\\\"com.AlistairRutherford.ChordZimmer.factory\\\"",
-					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.8.0\\\"",
+					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.9.0\\\"",
 					"JucePlugin_ARACompatibleArchiveIDs=\\\"\\\"",
 					"JUCE_STANDALONE_APPLICATION=JucePlugin_Build_Standalone",
 					"JUCER_XCODE_MAC_F6D2F4CF=1",
-					"JUCE_APP_VERSION=1.8.0",
-					"JUCE_APP_VERSION_HEX=0x10800",
+					"JUCE_APP_VERSION=1.9.0",
+					"JUCE_APP_VERSION_HEX=0x10900",
 				);
 				GCC_VERSION = com.apple.compilers.llvm.clang.1_0;
 				HEADER_SEARCH_PATHS = (
@@ -1669,9 +1673,9 @@
 					"JucePlugin_ProducesMidiOutput=1",
 					"JucePlugin_IsMidiEffect=0",
 					"JucePlugin_EditorRequiresKeyboardFocus=0",
-					"JucePlugin_Version=1.8.0",
-					"JucePlugin_VersionCode=0x10800",
-					"JucePlugin_VersionString=\\\"1.8.0\\\"",
+					"JucePlugin_Version=1.9.0",
+					"JucePlugin_VersionCode=0x10900",
+					"JucePlugin_VersionString=\\\"1.9.0\\\"",
 					"JucePlugin_VSTUniqueID=JucePlugin_PluginCode",
 					"JucePlugin_VSTCategory=kPlugCategSynth",
 					"JucePlugin_Vst3Category=\\\"Instrument|Tools\\\"",
@@ -1695,12 +1699,12 @@
 					"JucePlugin_ARAContentTypes=0",
 					"JucePlugin_ARATransformationFlags=0",
 					"JucePlugin_ARAFactoryID=\\\"com.AlistairRutherford.ChordZimmer.factory\\\"",
-					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.8.0\\\"",
+					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.9.0\\\"",
 					"JucePlugin_ARACompatibleArchiveIDs=\\\"\\\"",
 					"JUCE_STANDALONE_APPLICATION=JucePlugin_Build_Standalone",
 					"JUCER_XCODE_MAC_F6D2F4CF=1",
-					"JUCE_APP_VERSION=1.8.0",
-					"JUCE_APP_VERSION_HEX=0x10800",
+					"JUCE_APP_VERSION=1.9.0",
+					"JUCE_APP_VERSION_HEX=0x10900",
 				);
 				GCC_VERSION = com.apple.compilers.llvm.clang.1_0;
 				GENERATE_PKGINFO_FILE = YES;
@@ -1845,9 +1849,9 @@
 					"JucePlugin_ProducesMidiOutput=1",
 					"JucePlugin_IsMidiEffect=0",
 					"JucePlugin_EditorRequiresKeyboardFocus=0",
-					"JucePlugin_Version=1.8.0",
-					"JucePlugin_VersionCode=0x10800",
-					"JucePlugin_VersionString=\\\"1.8.0\\\"",
+					"JucePlugin_Version=1.9.0",
+					"JucePlugin_VersionCode=0x10900",
+					"JucePlugin_VersionString=\\\"1.9.0\\\"",
 					"JucePlugin_VSTUniqueID=JucePlugin_PluginCode",
 					"JucePlugin_VSTCategory=kPlugCategSynth",
 					"JucePlugin_Vst3Category=\\\"Instrument|Tools\\\"",
@@ -1871,12 +1875,12 @@
 					"JucePlugin_ARAContentTypes=0",
 					"JucePlugin_ARATransformationFlags=0",
 					"JucePlugin_ARAFactoryID=\\\"com.AlistairRutherford.ChordZimmer.factory\\\"",
-					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.8.0\\\"",
+					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.9.0\\\"",
 					"JucePlugin_ARACompatibleArchiveIDs=\\\"\\\"",
 					"JUCE_STANDALONE_APPLICATION=JucePlugin_Build_Standalone",
 					"JUCER_XCODE_MAC_F6D2F4CF=1",
-					"JUCE_APP_VERSION=1.8.0",
-					"JUCE_APP_VERSION_HEX=0x10800",
+					"JUCE_APP_VERSION=1.9.0",
+					"JUCE_APP_VERSION_HEX=0x10900",
 					"JUCE_SHARED_CODE=1",
 				);
 				GCC_VERSION = com.apple.compilers.llvm.clang.1_0;
@@ -1962,9 +1966,9 @@
 					"JucePlugin_ProducesMidiOutput=1",
 					"JucePlugin_IsMidiEffect=0",
 					"JucePlugin_EditorRequiresKeyboardFocus=0",
-					"JucePlugin_Version=1.8.0",
-					"JucePlugin_VersionCode=0x10800",
-					"JucePlugin_VersionString=\\\"1.8.0\\\"",
+					"JucePlugin_Version=1.9.0",
+					"JucePlugin_VersionCode=0x10900",
+					"JucePlugin_VersionString=\\\"1.9.0\\\"",
 					"JucePlugin_VSTUniqueID=JucePlugin_PluginCode",
 					"JucePlugin_VSTCategory=kPlugCategSynth",
 					"JucePlugin_Vst3Category=\\\"Instrument|Tools\\\"",
@@ -1988,12 +1992,12 @@
 					"JucePlugin_ARAContentTypes=0",
 					"JucePlugin_ARATransformationFlags=0",
 					"JucePlugin_ARAFactoryID=\\\"com.AlistairRutherford.ChordZimmer.factory\\\"",
-					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.8.0\\\"",
+					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.9.0\\\"",
 					"JucePlugin_ARACompatibleArchiveIDs=\\\"\\\"",
 					"JUCE_STANDALONE_APPLICATION=JucePlugin_Build_Standalone",
 					"JUCER_XCODE_MAC_F6D2F4CF=1",
-					"JUCE_APP_VERSION=1.8.0",
-					"JUCE_APP_VERSION_HEX=0x10800",
+					"JUCE_APP_VERSION=1.9.0",
+					"JUCE_APP_VERSION_HEX=0x10900",
 				);
 				GCC_VERSION = com.apple.compilers.llvm.clang.1_0;
 				HEADER_SEARCH_PATHS = (

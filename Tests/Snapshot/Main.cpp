@@ -2090,6 +2090,179 @@ static void testLink (const juce::File& fixtures, const juce::File& out, bool up
     t->setPlayHead (nullptr);
 }
 
+//==============================================================================
+// 1.9: the piano roll.
+
+static void testRoll (const juce::File& fixtures, const juce::File& out, bool update)
+{
+    std::cout << "== the piano roll ==\n";
+    auto p = std::make_unique<ChordZimmerProcessor>();
+    p->prepareToPlay (48000.0, 512);
+    block (*p);
+    p->setProgression (song());
+    auto editor = openEditor (*p);
+    editor->setSize (ChordZimmerEditor::defaultWidth, ChordZimmerEditor::defaultHeight);
+    editor->refreshNow();
+    auto& tl = editor->getTimeline();
+    tl.melodyButton.setToggleState (true, juce::dontSendNotification);
+    tl.melodyButton.onClick();
+    editor->refreshNow();
+    const auto m = [&] { return p->getProgression().melody; };
+    const auto notes = [&]
+    {
+        juce::String s;
+        for (const auto& n : p->getProgression().melody)
+            s << (s.isEmpty() ? "" : " ") << n.start << "+" << n.ticks << ":" << (int) n.pitch << (n.velocity != 100 ? "v" + juce::String ((int) n.velocity) : "");
+        return s;
+    };
+    const auto sel = [&]
+    {
+        juce::String s;
+        for (const auto& n : tl.selectedNotes())
+            s << (s.isEmpty() ? "" : " ") << n.start << ":" << (int) n.pitch;
+        return s;
+    };
+    const auto label = [&] { return p->undoState().undoLabel; };
+    const auto at = [&] (int tick, int pitch) { return juce::Point<float> (tl.laneX (tick) + 2.0f, tl.yOfPitch (pitch)); };
+    const auto centre = [&] (int tick, int pitch)
+    {
+        const int i = findMelodyNote (p->getProgression(), MelodyNote { tick, 1, (uint8_t) pitch, 100 });
+        return i >= 0 ? tl.noteBounds (m()[(size_t) i]).getCentre() : juce::Point<float> {};
+    };
+    const auto keyDown = [&] (const juce::KeyPress& k) { editor->keyPressed (k); editor->refreshNow(); };
+    const juce::ModifierKeys shift { juce::ModifierKeys::shiftModifier | juce::ModifierKeys::leftButtonModifier };
+    const juce::ModifierKeys alt { juce::ModifierKeys::altModifier | juce::ModifierKeys::leftButtonModifier };
+    const auto channel2 = [&]
+    {
+        juce::String s;
+        for (const auto meta : block (*p))
+            if (meta.getMessage().isNoteOn() && meta.getMessage().getChannel() == 2)
+                s << meta.getMessage().getNoteNumber() << "v" << (int) meta.getMessage().getVelocity() << " ";
+        return s.trim();
+    };
+
+    // Its height: the edge under it dragged 60 px down; the window grows with it.
+    const int h0 = editor->getHeight();
+    check (tl.rollHeightPx() == ui::TimelinePanel::defaultRollHeight && tl.laneArea().getHeight() > 100 && ! tl.keyboardArea().isEmpty()
+               && tl.velocityButton.isVisible(),
+           "Melody: the piano roll, " + juce::String (tl.rollHeightPx()) + " px with its keyboard, and Velocity in the title row");
+    const auto grip = tl.gripArea().getCentre().toFloat();
+    dragMouse (tl, grip, grip + juce::Point<float> (0.0f, 60.0f));
+    editor->refreshNow();
+    check (tl.rollHeightPx() == ui::TimelinePanel::defaultRollHeight + 60 && editor->getHeight() == h0 + 60
+               && (int) p->uiState.getProperty ("rollHeight", 0) == tl.rollHeightPx(),
+           "its bottom edge dragged 60 px: the roll and the window 60 px taller; saved");
+
+    // The wheel scrolls its pitches; Alt+wheel zooms them.
+    const auto mid = tl.laneArea().getCentre().toFloat();
+    const int low0 = tl.lowPitch();
+    const float row0 = tl.rowHeightPx();
+    juce::MouseWheelDetails w {};
+    w.deltaY = 0.5f;
+    tl.mouseWheelMove (mouse (tl, mid, {}), w);
+    const int low1 = tl.lowPitch();
+    tl.mouseWheelMove (mouse (tl, mid, juce::ModifierKeys::altModifier), w);
+    check (low1 == low0 + 3 && tl.rowHeightPx() > row0, "the wheel: three semitones higher; Alt+wheel: taller rows (" + juce::String (row0) + " to "
+                                                         + juce::String (tl.rowHeightPx()) + " px)");
+    tl.zoomRows (8.0 / tl.rowHeightPx());
+    tl.scrollPitches (64 - tl.lowPitch());
+    check (tl.lowPitch() == 64 && tl.highPitch() >= 86, "8 px rows, scrolled to E4 … " + juce::String (tl.highPitch()));
+
+    // Three notes, then all three selected with Shift-clicks.
+    click (tl, at (0, 72));
+    click (tl, at (96, 76));
+    click (tl, at (192, 79));
+    check (notes() == "0+48:72 96+48:76 192+48:79" && sel() == "192:79", "three clicks: C4 E4 G4, the last selected");
+    click (tl, centre (0, 72), shift);
+    click (tl, centre (96, 76), shift);
+    check (sel() == "0:72 96:76 192:79", "Shift-click adds the other two");
+    click (tl, centre (96, 76), shift);
+    check (sel() == "0:72 192:79", "Shift-click on a selected note takes it out");
+    click (tl, centre (96, 76), shift);
+
+    // Dragged together: two beats later, a tone up.
+    dragMouse (tl, centre (0, 72), centre (0, 72) + juce::Point<float> (tl.laneX (192) - tl.laneX (0), tl.yOfPitch (74) - tl.yOfPitch (72)));
+    check (notes() == "192+48:74 288+48:78 384+48:81" && label() == "Move notes" && sel() == "192:74 288:78 384:81",
+           "dragged: all three two beats later and a tone up, one undo step (Move notes), still selected");
+
+    // Alt-drag: copies a bar later.
+    dragMouse (tl, centre (192, 74), centre (192, 74) + juce::Point<float> (tl.laneX (576) - tl.laneX (192), 0.0f), alt);
+    check (notes() == "192+48:74 288+48:78 384+48:81 576+48:74 672+48:78 768+48:81" && label() == "Duplicate notes" && sel() == "576:74 672:78 768:81",
+           "Alt-dragged: copies a bar later, the copies selected");
+
+    // Cmd-C, then Cmd-V with the mouse at beat 11: pasted there, pitches as they were.
+    keyDown (key ('C', cmd, 'c'));
+    tl.setPasteTick (960);
+    keyDown (key ('V', cmd, 'v'));
+    check (m().size() == 9 && sel() == "960:74 1056:78 1152:81" && label() == "Paste notes" && tl.hasCopiedNotes(),
+           "Cmd-C, Cmd-V at the mouse (beat 11): the three again, selected");
+
+    // The start edge dragged an eighth earlier: all three start earlier, their ends kept.
+    const auto first = tl.noteBounds (m()[(size_t) findMelodyNote (p->getProgression(), MelodyNote { 960, 1, 74, 100 })]);
+    dragMouse (tl, { first.getX() + 1.5f, first.getCentreY() }, { tl.laneX (912) + 1.0f, first.getCentreY() });
+    check (notes().endsWith ("912+96:74 1008+96:78 1104+96:81") && label() == "Resize notes",
+           "their start edges an eighth earlier, ends kept (Resize notes; " + notes().fromFirstOccurrenceOf ("768+48:81 ", false, false) + ", "
+               + juce::String (first.getWidth()) + " px wide)");
+
+    // A box (Shift-drag on empty space) around the first three.
+    keyDown (juce::KeyPress (juce::KeyPress::escapeKey));
+    check (tl.selectedNotes().empty(), "Escape: nothing selected");
+    dragMouse (tl, at (150, 84), at (500, 73), shift);
+    check (sel() == "192:74 288:78 384:81", "a box from beat 2.5 to 6 over C#4 … C5: the first three (" + sel() + ")");
+
+    // Velocity: dragged 20 px up, all three 20 harder; the one held plays at its new velocity.
+    tl.velocityButton.setToggleState (true, juce::dontSendNotification);
+    tl.velocityButton.onClick();
+    editor->refreshNow();
+    channel2();
+    dragMouse (tl, centre (288, 78), centre (288, 78) + juce::Point<float> (0.0f, -20.0f));
+    const auto heard = channel2();
+    check (notes().startsWith ("192+48:74v120 288+48:78v120 384+48:81v120") && label() == "Velocity" && heard == "78v120",
+           "Velocity: dragged up 20 px, all three at 120; F#4 heard at 120 on channel 2 (" + heard + "; " + notes().upToFirstOccurrenceOf (" 576", false, false) + ")");
+    snapshot (*editor, "editor-roll-velocity", fixtures, out, update);
+    tl.velocityButton.setToggleState (false, juce::dontSendNotification);
+    tl.velocityButton.onClick();
+
+    // The arrows move them; Delete removes them.
+    keyDown (juce::KeyPress (juce::KeyPress::upKey));
+    check (sel() == "192:75 288:79 384:82" && label() == "Move notes", "Up: a semitone higher");
+    keyDown (juce::KeyPress (juce::KeyPress::rightKey));
+    check (sel() == "240:75 336:79 432:82", "Right: an eighth later (the snap)");
+    keyDown (juce::KeyPress (juce::KeyPress::deleteKey));
+    check (m().size() == 6 && tl.selectedNotes().empty() && label() == "Delete notes", "Delete: the three go");
+
+    // A chord from notes: D4 F4 A4 C5 over Am, D clicked as the root: Dm7 set there.
+    for (int pitch : { 74, 77, 81, 84 })
+        click (tl, at (480, pitch));
+    std::vector<MelodyNote> four;
+    for (const auto& n : m())
+        if (n.start == 480)
+            four.push_back (n);
+    tl.setSelectedNotes (four);
+    check (tl.chordFromNotesName (74) == "Dm7" && tl.chordFromSelectedNotes (74, false) && label() == "Chord from notes"
+               && layout (p->getProgression()).startsWith ("Verse[C:4 Dm7:4 F:4 G:4]"),
+           "D F A C, D as the root: Dm7 in place of Am (" + layout (p->getProgression()).upToFirstOccurrenceOf ("]", true, false) + ")");
+    check (tl.chordFromSelectedNotes (77, true) && layout (p->getProgression()).contains ("Dm7/F") == false, "Add: the chord from them at the marker too");
+
+    // The keyboard: a click plays its pitch on channel 2.
+    click (tl, { (float) tl.keyboardArea().getCentreX(), tl.yOfPitch (72) });
+    check (channel2() == "72v100", "a click on the roll's keyboard plays C4 on channel 2");
+
+    // Cmd-A selects every note.
+    keyDown (key ('A', cmd, 'a'));
+    check ((int) tl.selectedNotes().size() == (int) m().size(), "Cmd-A: every note selected");
+    tl.setSelectedNotes (four);
+    editor->refreshNow();
+    snapshot (*editor, "editor-roll", fixtures, out, update);
+
+    closeEditor (*p, editor);
+    editor = openEditor (*p);
+    check (editor->getTimeline().rollHeightPx() == ui::TimelinePanel::defaultRollHeight + 60, "reopened: the roll as tall as it was left");
+    editor->getTimeline().melodyButton.setToggleState (false, juce::dontSendNotification);
+    editor->getTimeline().melodyButton.onClick();
+    closeEditor (*p, editor);
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
@@ -2126,6 +2299,7 @@ int main (int argc, char** argv)
     testTwoKeys (fixtures, out, update);
     testMelody (fixtures, out, update);
     testLink (fixtures, out, update);
+    testRoll (fixtures, out, update);
 
     std::cout << (failures == 0 ? "\nsnapshot: all passed\n" : "\n*** snapshot: " + std::to_string (failures) + " failure(s)\n");
     return failures == 0 ? 0 : 1;

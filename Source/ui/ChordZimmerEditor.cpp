@@ -8,7 +8,7 @@ namespace chordzimmer
         const juce::Identifier keyboardId ("keyboard"), widthId ("width"), heightId ("height"),
                                paletteFifthsId ("paletteFifths"), paletteScaleId ("paletteScale"), snapId ("snap"), zoomId ("zoom"),
                                followId ("follow"), lensId ("relationsLens"), guideId ("guide"),
-                               twoKeysId ("twoKeys"), secondScaleId ("secondScale"), melodyId ("melody");
+                               twoKeysId ("twoKeys"), secondScaleId ("secondScale"), melodyId ("melody"), rollHeightId ("rollHeight");
     }
 
     ChordZimmerEditor::ChordZimmerEditor (ChordZimmerProcessor& p)
@@ -68,13 +68,27 @@ namespace chordzimmer
         };
 
         // The melody lane (1.7): saved with the plug-in, hidden at first.
+        timeline.setRollHeight ((int) ui.getProperty (rollHeightId, ui::TimelinePanel::defaultRollHeight));
         timeline.setMelodyShown ((bool) ui.getProperty (melodyId, false));
         timeline.onMelodyShown = [this] (bool on)
         {
             // The window grows by the lane (as far as it can), so the palette keeps its rows.
             processor.uiState.setProperty (melodyId, on, nullptr);
-            const int lane = ui::TimelinePanel::preferredHeight (true) - ui::TimelinePanel::preferredHeight();
+            const int lane = ui::TimelinePanel::preferredHeight (true, timeline.rollHeightPx()) - ui::TimelinePanel::preferredHeight();
             const int height = juce::jlimit (minHeight, maxHeight, getHeight() + (on ? lane : -lane));
+            if (height != getHeight())
+                setSize (getWidth(), height);
+            else
+                resized();
+        };
+
+        // The piano roll's height (1.9): its bottom edge dragged; the window grows or shrinks with it.
+        timeline.onRollHeight = [this] (int h)
+        {
+            const int before = timeline.rollHeightPx();
+            timeline.setRollHeight (h);
+            processor.uiState.setProperty (rollHeightId, timeline.rollHeightPx(), nullptr);
+            const int height = juce::jlimit (minHeight, maxHeight, getHeight() + timeline.rollHeightPx() - before);
             if (height != getHeight())
                 setSize (getWidth(), height);
             else
@@ -247,7 +261,7 @@ namespace chordzimmer
         r.reduce (14, 8);
         transport.setBounds (r.removeFromTop (34));
         r.removeFromTop (6);
-        timeline.setBounds (r.removeFromTop (ui::TimelinePanel::preferredHeight (timeline.melodyShown())));
+        timeline.setBounds (r.removeFromTop (timeline.wantedHeight()));
         r.removeFromTop (10);
         navigator.setBounds (r.removeFromBottom (44));
         r.removeFromBottom (10);
@@ -275,6 +289,23 @@ namespace chordzimmer
             mods.isShiftDown() ? redo() : undo();
             return true;
         }
+        if (cmd && (code == 'A' || ch == 'a'))
+        {
+            if (timeline.melodyShown())
+                timeline.selectAllNotes();
+            return true;
+        }
+        if (cmd && mods.isAltDown() && (ch == '=' || ch == '+' || code == '=')) { timeline.zoomRows (1.25); return true; }
+        if (cmd && mods.isAltDown() && (ch == '-' || code == '-')) { timeline.zoomRows (0.8); return true; }
+        if (timeline.notesActive() && ! cmd)
+        {
+            // The arrows move the selected notes: a snap step, a semitone (Shift: an octave).
+            const int octave = mods.isShiftDown() ? 12 : 1;
+            if (k.isKeyCode (juce::KeyPress::leftKey)) return timeline.nudgeNotes (-1, 0) || true;
+            if (k.isKeyCode (juce::KeyPress::rightKey)) return timeline.nudgeNotes (1, 0) || true;
+            if (k.isKeyCode (juce::KeyPress::upKey)) return timeline.nudgeNotes (0, octave) || true;
+            if (k.isKeyCode (juce::KeyPress::downKey)) return timeline.nudgeNotes (0, -octave) || true;
+        }
         if (cmd && (code == 'C' || ch == 'c')) return timeline.copySelection() || true;
         if (cmd && (code == 'X' || ch == 'x')) return timeline.cutSelection() || true;
         if (cmd && (code == 'V' || ch == 'v')) return timeline.paste() || true;
@@ -291,7 +322,10 @@ namespace chordzimmer
             else if (match.isVisible())
                 showMatch (false);
             else
+            {
                 timeline.setSelection ({});
+                timeline.setSelectedNotes ({});
+            }
             return true;
         }
         if (! cmd && k == juce::KeyPress::spaceKey)
@@ -327,7 +361,8 @@ namespace chordzimmer
                 key = performance.infoKeyAt (performance.getLocalPoint (this, p));
             else if (c == &match)
                 key = match.infoKeyAt (match.getLocalPoint (this, p));
-            else if (c == &timeline && timeline.laneArea().contains (timeline.getLocalPoint (this, p)))
+            else if (c == &timeline && (timeline.laneArea().contains (timeline.getLocalPoint (this, p))
+                                        || timeline.gripArea().contains (timeline.getLocalPoint (this, p))))
                 key = "display.melody";   // the melody lane (1.7)
             else
                 key = c->getComponentID();

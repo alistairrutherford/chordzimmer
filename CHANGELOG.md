@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.9.0 (2026-12-12): the piano roll
+
+- The melody lane becomes a **piano roll** (`ui/PianoRoll.cpp`). Its height (76–420 px, 140 at
+  first) is dragged at its bottom edge and saved with the plug-in; the window grows or shrinks
+  with it. A keyboard down its left edge, the Cs named; a click plays the key on channel 2. The
+  wheel scrolls its pitches (sideways or with Shift: the timeline), Alt+wheel, Alt+pinch and
+  Alt-Cmd +/− zoom them (4–22 px a semitone); it fits the notes when shown or after ghost notes.
+- **Selection** of many notes: click, Shift- or Cmd-click (adds or takes away), a box (Shift- or
+  Cmd-drag on empty space; any drag on empty space in Velocity), Cmd-A, Escape. Dragging a
+  selected note moves them all (Alt: copies them), on the snap grid and in pitch; either edge
+  resizes them all (the start edge snaps to the grid, the ends are kept). Each is one undo step.
+- With the roll last clicked: **Cmd-C / X / V** (pasted at the mouse's snapped tick, marked by an
+  amber mark on the roll's top edge, pitches as copied; else right after the copied notes),
+  **Cmd-D** (right after them), **Delete**, the **arrows** (a snap step; ↑ ↓ a semitone, Shift an
+  octave). A click on the chords hands the keys back to them.
+- **Velocity** (the title row): notes show their velocity as a bar and number; dragging one up or
+  down changes the selection's velocity (Shift: finer), and the held note plays at its new
+  velocity on release (`ChordZimmerProcessor::previewNote`, channel 2, from the audio thread
+  through a FIFO). Out of it, a note's brightness follows its velocity.
+- **Chord from notes**: right-click a note among two or more selected: *Set <chord> over the chord
+  under them* (the chord under the first note, its bass the lowest note's) or *Add <chord> at the
+  marker*, the note clicked as the root (`chordFromMelodyNotes`, on `chordFromNotes`).
+- Core: `Melody.h` gains group edits that keep the lane's rules (no overlaps, ranges, the note
+  limit): `moveMelodyNotes`, `duplicateMelodyNotes`, `resizeMelodyNotes`, `changeMelodyVelocity`,
+  `removeMelodyNotes`, `melodyNotesIn`, `copyMelodyNotes`/`pasteMelodyNotes`, with `test_roll`.
+  The snapshot test drives the roll (height and window, wheel and zoom, Shift-click, group move,
+  Alt-copy, copy and paste at the mouse, start edges, box, Velocity with the note heard, arrows,
+  Delete, chord from notes, the keyboard, Cmd-A) with two new references.
+
 ## 1.8.0 (2026-12-12): ChordZimmer Track
 
 - **ChordZimmer Track**, a second VST3 (`ChordZimmerTrack.jucer`, `Source/track`), for melody and

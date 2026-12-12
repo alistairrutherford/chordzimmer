@@ -65,6 +65,7 @@ namespace chordzimmer
 
     void ChordZimmerProcessor::releaseResources()
     {
+        notePreviewsEnd.store (true);
         engine.requestReset();
     }
 
@@ -73,6 +74,7 @@ namespace chordzimmer
     // in Live, a device switched off leaves its chord sounding until it is on again.
     void ChordZimmerProcessor::reset()
     {
+        notePreviewsEnd.store (true);
         engine.requestReset();
     }
 
@@ -208,6 +210,7 @@ namespace chordzimmer
 
         for (const auto& e : output)
             generated.addEvent (e.data, e.size, e.sample);
+        playNotePreviews (transport, numSamples, bypassed);
 
         // Copy rather than swap: swapping would hand `generated` the host's (possibly small)
         // buffer, and the next block would allocate.
@@ -599,6 +602,51 @@ namespace chordzimmer
     void ChordZimmerProcessor::endPreview() noexcept
     {
         pushPreview (PreviewRequest {});
+    }
+
+    void ChordZimmerProcessor::previewNote (int pitch, int velocity, double beats) noexcept
+    {
+        if (pitch < 0 || pitch > 127)
+            return;
+        NotePreview n;
+        n.pitch = (int16_t) pitch;
+        n.velocity = (uint8_t) juce::jlimit (1, 127, velocity);
+        n.beats = beats > 0.0 && std::isfinite (beats) ? (float) juce::jmin (beats, 8.0) : 0.5f;
+        const auto scope = notePreviewFifo.write (1);
+        if (scope.blockSize1 > 0) notePreviews[(size_t) scope.startIndex1] = n;
+        else if (scope.blockSize2 > 0) notePreviews[(size_t) scope.startIndex2] = n;
+    }
+
+    // The roll's previews (1.9): a note-on at the block's start, its note-off when its time is up
+    // (a note previewed again is struck again). A reset or bypass ends them.
+    void ChordZimmerProcessor::playNotePreviews (const Transport& t, int numSamples, bool bypassed) noexcept
+    {
+        const auto channel = melodyChannel + 1;
+        const bool endAll = notePreviewsEnd.exchange (false) || bypassed;
+        const auto scope = notePreviewFifo.read (notePreviewFifo.getNumReady());
+        for (int k = 0; k < scope.blockSize1 + scope.blockSize2; ++k)
+        {
+            const auto& n = notePreviews[(size_t) (k < scope.blockSize1 ? scope.startIndex1 + k : scope.startIndex2 + k - scope.blockSize1)];
+            if (bypassed || n.pitch < 0)
+                continue;
+            if (notePreviewLeft[(size_t) n.pitch] > 0)
+                generated.addEvent (juce::MidiMessage::noteOff (channel, n.pitch), 0);
+            generated.addEvent (juce::MidiMessage::noteOn (channel, n.pitch, (juce::uint8) n.velocity), 0);
+            notePreviewLeft[(size_t) n.pitch] = juce::jmax ((int64_t) 1, (int64_t) std::llround (n.beats * t.samplesPerBeat()));
+        }
+        for (int p = 0; p < 128; ++p)
+        {
+            auto& left = notePreviewLeft[(size_t) p];
+            if (left <= 0)
+                continue;
+            if (endAll || left <= numSamples)
+            {
+                generated.addEvent (juce::MidiMessage::noteOff (channel, p), endAll ? 0 : juce::jlimit (0, juce::jmax (0, numSamples - 1), (int) left));
+                left = 0;
+            }
+            else
+                left -= numSamples;
+        }
     }
 
     void ChordZimmerProcessor::pushSlotPreview (int slot, bool on) noexcept

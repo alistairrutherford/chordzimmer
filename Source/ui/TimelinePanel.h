@@ -34,11 +34,22 @@
 // guide keyboard's colours: amber the root, teal a chord tone, violet an extension, grey in the
 // key, rose out of it). Click empty space to add a note of the snap's length, drag to draw it
 // longer; drag a note to move it (in time on the snap grid, and in pitch), its right edge to
-// resize it; double-click deletes it, as does Delete while it's selected. The pitch range fits
-// the notes. Ghost notes (faint) come from a MIDI file: the lane's right-click menu (Ghost notes
-// from MIDI…) or a .mid dropped on the lane, from the bar it lands on; Keep ghost notes as melody
-// turns them into notes. Drag melody (beside Melody) carries the melody as a clip of its own;
-// it plays with the timeline on MIDI channel 2.
+// resize it; double-click deletes it, as does Delete while it's selected. Ghost notes (faint)
+// come from a MIDI file: the lane's right-click menu (Ghost notes from MIDI…) or a .mid dropped
+// on the lane, from the bar it lands on; Keep ghost notes as melody turns them into notes. Drag
+// melody (beside Melody) carries the melody as a clip of its own; it plays with the timeline on
+// MIDI channel 2.
+//
+// Since 1.9 the lane is a piano roll (PianoRoll.cpp): its height is dragged at its bottom edge
+// (the window grows with it), a keyboard down its left (click a key to hear it), its pitches
+// scroll (the wheel) and zoom (Alt+wheel, Alt-Cmd +/-). Notes are selected by click, Shift-click
+// (adds or takes away) and a box (Shift-drag on empty space; any drag in Velocity); dragging a
+// selected note moves them all (Alt: copies), either edge resizes them. Velocity (the title row)
+// switches to velocity editing: drag a note up or down, and it plays at its new velocity. With the
+// roll last clicked, Cmd-C / X / V (at the mouse, marked above the roll), Cmd-D, Cmd-A, Delete and
+// the arrows (a snap step; ↑ ↓ a semitone, Shift an octave) act on the notes. Right-click among
+// selected notes: a chord from them, with the note clicked as its root, set over the chord under
+// them or added at the marker.
 //
 // Keys (the editor passes them on, PLAN.md §5): Delete, Cmd-C / X / V (at the marker), Cmd-D
 // (duplicate in place), ← →, Cmd +/- (zoom). The wheel scrolls; Alt+Shift+wheel zooms. The
@@ -111,7 +122,12 @@ namespace chordzimmer::ui
         // From the editor's timer: the progression (only when it changed), the playhead, the
         // home key for the labels.
         void refresh (const UiModel&);
-        static int preferredHeight (bool melodyLane = false) { return 132 + (melodyLane ? laneHeight + laneGap : 0); }
+        static constexpr int defaultRollHeight = 140, minRollHeight = 76, maxRollHeight = 420;
+        static int preferredHeight (bool melodyLane = false, int roll = defaultRollHeight)
+        {
+            return 132 + (melodyLane ? juce::jlimit (minRollHeight, maxRollHeight, roll) + laneGap : 0);
+        }
+        int wantedHeight() const noexcept { return preferredHeight (melodyOn, rollHeight); }
         SelectionDragHandle dragHandle;
         MelodyDragHandle melodyHandle;
 
@@ -165,18 +181,54 @@ namespace chordzimmer::ui
         std::function<void (bool)> onMelodyShown;                        // the button: to save it and lay out again
         juce::TextButton melodyButton { "Melody" };
         juce::Rectangle<int> laneArea() const;                           // empty while it's hidden
-        int lowPitch() const noexcept { return laneLow; }                // the pitches it shows
-        int highPitch() const noexcept { return laneHigh; }
+        juce::Rectangle<int> keyboardArea() const;                       // the roll's keyboard (its left edge)
+        juce::Rectangle<int> gripArea() const;                           // its bottom edge: drag for its height
+        int lowPitch() const noexcept;                                   // the pitches it shows
+        int highPitch() const noexcept;
         float yOfPitch (int pitch) const;                                // a pitch row's centre
         int pitchAtY (float y) const;
         double laneTickAt (float x) const;
         float laneX (long long tick) const;
         juce::Rectangle<float> noteBounds (const MelodyNote&) const;
         int noteAt (juce::Point<float>) const;                           // a melody note's index, or -1
-        int selectedNote() const noexcept { return noteSelected; }
-        void selectNote (int index);
+        int selectedNote() const noexcept;                               // the first selected note's index, or -1
+        void selectNote (int index);                                     // just that one (-1: none)
         int addNoteAt (juce::Point<float>);                              // a click on empty space; its index, or -1
         bool deleteNote (int index);
+
+        // The piano roll (1.9).
+        int rollHeightPx() const noexcept { return rollHeight; }
+        void setRollHeight (int);
+        std::function<void (int)> onRollHeight;                          // its edge dragged: the height wanted
+        float rowHeightPx() const noexcept { return rowHeight; }
+        void zoomRows (double factor, float aroundY = -1.0f);
+        void scrollPitches (double rows);                                // up: positive
+        void fitLane();                                                  // the notes in view
+        const std::vector<MelodyNote>& selectedNotes() const noexcept { return noteSel; }
+        void setSelectedNotes (std::vector<MelodyNote>);
+        bool isNoteSelected (const MelodyNote&) const noexcept;
+        void selectAllNotes();
+        void selectNotesIn (juce::Rectangle<float>, bool add);           // a box
+        bool notesActive() const noexcept;                               // the keys act on notes
+        void setRollFocus (bool f) noexcept { rollFocus = f; }
+        bool moveSelectedNotes (int dt, int dp);
+        bool duplicateSelectedNotes (int dt, int dp);
+        bool deleteSelectedNotes();
+        bool copyNotes();
+        bool cutNotes();
+        bool pasteNotesAt (int tick);                                    // -1: after the copied notes
+        bool nudgeNotes (int steps, int semitones);                      // the arrow keys
+        int pasteMarkerTick() const noexcept { return pasteTick; }       // the mouse's tick over the roll, or -1
+        void setPasteTick (int t) noexcept { pasteTick = t; repaint(); }
+        bool hasCopiedNotes() const noexcept { return ! noteClip.empty(); }
+        bool setVelocityNotes (int delta);                               // the selection's velocity, by delta
+        bool velocityMode() const noexcept { return velocityOn; }
+        void setVelocityMode (bool);
+        juce::TextButton velocityButton { "Velocity" };
+        // A chord from the selected notes with `rootPitch`'s pitch class as its root: set over the
+        // chord under the first of them, or added at the marker.
+        bool chordFromSelectedNotes (int rootPitch, bool add);
+        juce::String chordFromNotesName (int rootPitch) const;
         bool keepGhostNotes();
         bool clearGhostNotes();
         bool clearMelody();
@@ -209,6 +261,7 @@ namespace chordzimmer::ui
         void mouseExit (const juce::MouseEvent&) override;
         void mouseDoubleClick (const juce::MouseEvent&) override;
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+        void mouseMagnify (const juce::MouseEvent&, float scaleFactor) override;
 
         // A .mid dropped from the Finder or the host (PLAN.md §6 Phase 9, MidiImport.h): its
         // chords go in where it lands, as sections (its markers', else one named after the file),
@@ -238,7 +291,8 @@ namespace chordzimmer::ui
         void itemDropped (const SourceDetails&) override;
 
     private:
-        enum class Drag { None, Pending, Move, ResizeChord, ResizeSection, NoteDraw, NoteMove, NoteResize };
+        enum class Drag { None, Pending, Move, ResizeChord, ResizeSection, NoteDraw, NoteMove, NoteResize, NoteResizeStart, NoteVelocity,
+                          NoteBox, RollResize };
 
         bool edit (const juce::String& label, const std::function<bool (ChordProgression&, Selection&)>& change);
         void pullProgression();
@@ -248,13 +302,22 @@ namespace chordzimmer::ui
         void showSectionMenu (int section);
         void showSpaceMenu();
         void showLaneMenu (int note);
-        void fitLane();
         bool laneMouseDown (const juce::MouseEvent&);
         void laneMouseDrag (const juce::MouseEvent&);
         void laneMouseUp (const juce::MouseEvent&);
         void paintLane (juce::Graphics&, const TimelineLayout&);
         int noteSnapUnit() const noexcept;
-        bool noteDrag() const noexcept { return drag == Drag::NoteDraw || drag == Drag::NoteMove || drag == Drag::NoteResize; }
+        bool noteDrag() const noexcept
+        {
+            return drag == Drag::NoteDraw || drag == Drag::NoteMove || drag == Drag::NoteResize || drag == Drag::NoteResizeStart
+                || drag == Drag::NoteVelocity;
+        }
+        bool rollDrag() const noexcept { return noteDrag() || drag == Drag::NoteBox || drag == Drag::RollResize; }
+        void clampPitchScroll();
+        bool rollWheel (const juce::MouseEvent&, const juce::MouseWheelDetails&);
+        void paintRollKeyboard (juce::Graphics&);
+        int snapTick (double tick) const;
+        int noteEdgeAt (const MelodyNote&, float x) const;   // 1: its end edge, -1: its start edge, 0: neither
         void finishRenaming (bool keep);
         void updateScrollBar();
         void scrollBarMoved (juce::ScrollBar*, double newRangeStart) override;
@@ -310,10 +373,22 @@ namespace chordzimmer::ui
         Scale ghostScale = Scale::Major;
         float wheelAccum = 0.0f;
 
-        // The melody lane.
+        // The melody lane, the piano roll since 1.9.
         bool melodyOn = false;
-        int laneLow = 64, laneHigh = 83;  // the pitches shown (fitLane)
-        int noteSelected = -1;
+        int rollHeight = defaultRollHeight;
+        float rowHeight = 8.0f;           // pixels a semitone (zoomed with Alt+wheel)
+        double pitchScroll = 60.0;        // the pitch at the roll's bottom edge (scrolled with the wheel)
+        std::vector<MelodyNote> noteSel;  // the selected notes (by start and pitch)
+        std::vector<MelodyNote> dragNotes, dragResult, boxBase;   // a drag's notes as it began, as they show now; a box's start
+        bool rollFocus = false;           // the roll was clicked last: the keys act on notes
+        bool velocityOn = false;
+        MelodyClip noteClip;
+        int clipOrigin = 0;               // where the copied notes were
+        int pasteTick = -1;
+        int rollHeightAtPress = 0;
+        int dragDt = 0, dragDp = 0, dragDelta = 0;   // a note drag's shift so far
+        bool noteCopy = false;
+        juce::Rectangle<float> box;       // the selection box as it's drawn
         int notePressed = -1;             // the note a drag holds (its index in the model)
         MelodyNote noteAtPress, noteNow;  // the held note as the drag began, and as it shows now
         bool laneDropping = false;        // a .mid over the lane
@@ -325,7 +400,8 @@ namespace chordzimmer::ui
 
         static constexpr int padding = 10, titleHeight = 22, rulerHeight = 14, tabHeight = 20, scrollHeight = 8;
         static constexpr int dragHandleWidth = 200, importButtonWidth = 96, melodyButtonWidth = 64, melodyHandleWidth = 120;
-        static constexpr int laneHeight = 76, laneGap = 6, minLaneSpan = 15;
+        static constexpr int laneGap = 6, keyboardWidth = 26, gripHeight = 5, velocityButtonWidth = 70;
+        static constexpr float minRowHeight = 4.0f, maxRowHeight = 22.0f;
         std::unique_ptr<juce::FileChooser> chooser;
     };
 }
