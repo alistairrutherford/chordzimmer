@@ -30,10 +30,35 @@
 // Replace with ▸ (replacementsFor): Substitutes.h's list (a 3rd below and above, parallel, sus,
 // the 9th, the 7th, tritone sub), then the home palette's chords sharing two or more notes with
 // it, nearest first by voice-leading distance; each once, at most `limit`.
+//
+// Lenses (1.4, PLAN.md §3.5): which relations the palette lights, and what Next ▸ and
+// Replace with ▸ offer. Function is all of the above, and the default.
+//
+//   Smooth      voice leading: a cell lights when its voices move 1–3 semitones in all from the
+//               focus; triads a single move apart are tagged P (parallel), R (relative) or L
+//               (leading-tone exchange). Next ▸: the home palette's triads, 7ths and maj7s, the
+//               nearest on each root (fewest semitones, then most notes in common, then the
+//               simpler row), nearest first. Replace with ▸: the same chords within 3 semitones,
+//               nearest first, then Substitutes.h's list.
+//   Bold        contrast, still with a thread to the focus: "mix", a chord out of the home scale
+//               but in one of its parallel modes on the home key (bVI, bVII, iv in major); "med",
+//               a chromatic mediant (same quality, root a 3rd away, at most one note in common);
+//               "bII", the major chord a semitone up; "tt", the same quality a tritone away (in
+//               that order when more than one holds); never on the focus's own root (the
+//               parallel chord is Smooth's P). Next ▸ and Replace with ▸ take these from
+//               the triads of the home key's parallel modes and the home scale on every key round
+//               the circle of fifths (nearest first, flats before sharps, so Ab is spelled Ab),
+//               nearest by voice leading first, then mix, med, bII, tt, then by root.
+//
+// In both, Replace with ▸ takes at most 8 (maxLensReplacements) of the lens's chords, then
+// Substitutes.h's list, then more of the lens's while there's room (1.4: Bold alone filled all 12).
+//
+// The next slot (NextSlot.h) stays on Function: it is phrase-aware and always in the home key.
 #pragma once
 
 #include "Substitutes.h"
 #include "TimelineLayout.h"
+#include "../theory/CircleOfFifths.h"
 #include <algorithm>
 #include <array>
 #include <climits>
@@ -133,9 +158,25 @@ namespace chordzimmer
         int common = 0;                    // shared pitch classes
         int distance = -1;                 // voice-leading distance (semitones)
         std::string label;                 // the function, as the badge reads ("V/vi", "rel"…), or ""
+        bool highlighted = false;          // lit in the lens it was worked out for; the rest fade
 
-        bool related() const noexcept { return flags != 0 || common >= 2; }
+        bool related() const noexcept { return highlighted; }
     };
+
+    enum class RelationLens : uint8_t { Function, Smooth, Bold, Count };
+    constexpr int numRelationLenses = (int) RelationLens::Count;
+
+    inline const char* lensName (RelationLens l) noexcept
+    {
+        static constexpr const char* names[numRelationLenses] = { "Function", "Smooth", "Bold" };
+        const int i = (int) l;
+        return names[i >= 0 && i < numRelationLenses ? i : 0];
+    }
+
+    inline RelationLens lensFromIndex (int i) noexcept
+    {
+        return i >= 0 && i < numRelationLenses ? (RelationLens) i : RelationLens::Function;
+    }
 
     // How `other` relates to `focus`. `focusNumeral` is the focus's numeral in the home key
     // (palette or timelineChordLabel), for the labels; `focusIsTonic` drops the "/x".
@@ -147,6 +188,7 @@ namespace chordzimmer
             return r;
         r.common = countBits (focus.pcs & other.pcs);
         r.distance = voiceLeadingDistance (focus.pcs, other.pcs);
+        r.highlighted = r.common >= 2;
         if (focus == other)
             return r;
 
@@ -176,18 +218,236 @@ namespace chordzimmer
             if (r.label.empty())
                 r.label = "sub";
         }
+        r.highlighted = r.flags != 0 || r.common >= 2;
         return r;
     }
 
-    // Each cell of `grid` against `focus` (empty relations for empty cells).
+    //==========================================================================
+    // Smooth and Bold
+
+    constexpr int maxSmoothDistance = 3;
+    constexpr size_t maxLensReplacements = 8;   // Replace with ▸: the lens's chords before the substitutes
+
+    namespace relations_detail
+    {
+        constexpr unsigned majorTriad = (1u << 0) | (1u << 4) | (1u << 7);
+        constexpr unsigned minorTriad = (1u << 0) | (1u << 3) | (1u << 7);
+
+        // The parallel mode of the home scale (on the home key) closest to it (fewest notes
+        // changed; the family's order breaks ties) that holds `pcs` when the home scale itself
+        // doesn't: Fm in C major is from C minor, Edim from C Mixolydian, Db from C Phrygian.
+        // Scale::Count when none does, or the home scale does.
+        inline Scale borrowedFrom (unsigned pcs, int homeKey, Scale homeScale) noexcept
+        {
+            const int key = mod12 (homeKey);
+            const unsigned home = scalePitchClasses (key, homeScale);
+            if ((pcs & ~home) == 0)
+                return Scale::Count;
+            Scale best = Scale::Count;
+            int bestChanged = INT_MAX;
+            for (Scale m : parallelModes (homeScale))
+            {
+                const unsigned mode = scalePitchClasses (key, m);
+                const int changed = countBits (mode ^ home);
+                if (m != homeScale && (pcs & ~mode) == 0 && changed < bestChanged)
+                {
+                    best = m;
+                    bestChanged = changed;
+                }
+            }
+            return best;
+        }
+
+        // Bold's kinds, in the order they are tried (and offered, at the same distance).
+        enum BoldKind : int { Mix, Mediant, Neapolitan, Tritone, NotBold };
+        inline const char* boldLabel (int k) noexcept
+        {
+            static constexpr const char* labels[] = { "mix", "med", "bII", "tt", "" };
+            return labels[k >= 0 && k <= NotBold ? k : NotBold];
+        }
+
+        inline int boldKind (const ChordId& focus, const ChordId& other, int common, int homeKey, Scale homeScale) noexcept
+        {
+            if (borrowedFrom (other.pcs, homeKey, homeScale) != Scale::Count)
+                return Mix;
+            const unsigned f = rel (focus.pcs, focus.root), o = rel (other.pcs, other.root);
+            const int up = mod12 (other.root - focus.root);
+            const bool sameQuality = (majorQuality (f) && majorQuality (o)) || (minorQuality (f) && minorQuality (o));
+            if (sameQuality && (up == 3 || up == 4 || up == 8 || up == 9) && common <= 1)
+                return Mediant;
+            if (up == 1 && majorQuality (o) && ! dominantQuality (o))
+                return Neapolitan;
+            if (up == 6 && sameQuality)
+                return Tritone;
+            return NotBold;
+        }
+    }
+
+    // Smooth: how `other` relates to `focus` by voice leading.
+    inline Relation smoothRelationTo (const ChordId& focus, const ChordId& other)
+    {
+        using namespace relations_detail;
+        Relation r;
+        if (! focus.valid() || ! other.valid())
+            return r;
+        r.common = countBits (focus.pcs & other.pcs);
+        r.distance = voiceLeadingDistance (focus.pcs, other.pcs);
+        if (focus == other)
+            return r;
+        r.highlighted = r.distance >= 1 && r.distance <= maxSmoothDistance;
+        const unsigned f = rel (focus.pcs, focus.root), o = rel (other.pcs, other.root);
+        const int up = mod12 (other.root - focus.root);
+        const bool majorToMinor = f == majorTriad && o == minorTriad, minorToMajor = f == minorTriad && o == majorTriad;
+        if ((majorToMinor || minorToMajor) && up == 0)
+            r.label = "P";
+        else if ((majorToMinor && up == 9) || (minorToMajor && up == 3))
+            r.label = "R";
+        else if ((majorToMinor && up == 4) || (minorToMajor && up == 8))
+            r.label = "L";
+        return r;
+    }
+
+    // Bold: how `other` contrasts with `focus` (home key and scale for "mix").
+    inline Relation boldRelationTo (const ChordId& focus, const ChordId& other, int homeKey, Scale homeScale)
+    {
+        using namespace relations_detail;
+        Relation r;
+        if (! focus.valid() || ! other.valid())
+            return r;
+        r.common = countBits (focus.pcs & other.pcs);
+        r.distance = voiceLeadingDistance (focus.pcs, other.pcs);
+        if (focus == other || mod12 (focus.root) == mod12 (other.root))
+            return r;
+        r.label = boldLabel (boldKind (focus, other, r.common, homeKey, homeScale));
+        r.highlighted = ! r.label.empty();
+        return r;
+    }
+
+    // `other` against `focus` in a lens; `focusNumeral` and `focusIsTonic` are Function's.
+    inline Relation relationInLens (RelationLens lens, const ChordId& focus, const ChordId& other, const std::string& focusNumeral,
+                                    bool focusIsTonic, int homeKey, Scale homeScale)
+    {
+        switch (lens)
+        {
+            case RelationLens::Smooth: return smoothRelationTo (focus, other);
+            case RelationLens::Bold:   return boldRelationTo (focus, other, homeKey, homeScale);
+            default:                   return relationTo (focus, other, focusNumeral, focusIsTonic);
+        }
+    }
+
+    // Each cell of `grid` against `focus` (empty relations for empty cells), in `lens`; the
+    // grid's context gives the home key.
     inline std::array<std::array<Relation, numPaletteColumns>, numTierVariants> paletteRelations (const PaletteGrid& grid, const ChordId& focus,
-                                                                                                   const std::string& focusNumeral, bool focusIsTonic)
+                                                                                                   const std::string& focusNumeral, bool focusIsTonic,
+                                                                                                   RelationLens lens = RelationLens::Function)
     {
         std::array<std::array<Relation, numPaletteColumns>, numTierVariants> out {};
         for (size_t v = 0; v < grid.rows.size(); ++v)
             for (size_t d = 0; d < (size_t) numPaletteColumns; ++d)
-                out[v][d] = relationTo (focus, ChordId::of (grid.rows[v].cells[d]), focusNumeral, focusIsTonic);
+                out[v][d] = relationInLens (lens, focus, ChordId::of (grid.rows[v].cells[d]), focusNumeral, focusIsTonic,
+                                            grid.context.homeKey, grid.context.homeScale);
         return out;
+    }
+
+    namespace relations_detail
+    {
+        struct Ranked
+        {
+            PaletteCell cell;
+            Relation relation;
+            int kind = 0;                  // Bold's kind; 0 elsewhere
+        };
+
+        inline bool sameChord (const PaletteCell& a, const PaletteCell& b) noexcept
+        {
+            return a.pitchClasses == b.pitchClasses && mod12 (a.root) == mod12 (b.root);
+        }
+
+        // Smooth's chords for `focus`: the home palette's triads, 7ths and maj7s, not on the
+        // focus's root, nearest first (fewest semitones, most notes in common, simpler row,
+        // lower degree). With `onePerRoot` only the nearest on each root; `maxDistance` < 0: any.
+        inline std::vector<Ranked> smoothCandidates (const ChordId& focus, int homeKey, Scale homeScale, bool onePerRoot, int maxDistance)
+        {
+            std::vector<Ranked> out;
+            if (! focus.valid())
+                return out;
+            PaletteContext ctx;
+            ctx.paletteKey = ctx.homeKey = mod12 (homeKey);
+            ctx.paletteScale = ctx.homeScale = homeScale;
+            const PaletteGrid grid = buildPalette (ctx);
+            for (const char* label : { "triad", "7", "maj7" })
+                if (const PaletteRow* row = grid.row (label))
+                    for (const auto& c : row->cells)
+                        if (c.exists && mod12 (c.root) != mod12 (focus.root))
+                        {
+                            const Relation r = smoothRelationTo (focus, ChordId::of (c));
+                            if (maxDistance < 0 || (r.distance >= 0 && r.distance <= maxDistance))
+                                out.push_back ({ c, r, 0 });
+                        }
+            std::stable_sort (out.begin(), out.end(), [] (const Ranked& a, const Ranked& b)
+            {
+                if (a.relation.distance != b.relation.distance) return a.relation.distance < b.relation.distance;
+                if (a.relation.common != b.relation.common)     return a.relation.common > b.relation.common;
+                if (a.cell.variant != b.cell.variant)           return a.cell.variant < b.cell.variant;
+                return a.cell.degree < b.cell.degree;
+            });
+            if (onePerRoot)
+            {
+                std::vector<Ranked> kept;
+                for (const auto& x : out)
+                    if (std::none_of (kept.begin(), kept.end(), [&] (const Ranked& k) { return mod12 (k.cell.root) == mod12 (x.cell.root); }))
+                        kept.push_back (x);
+                out = std::move (kept);
+            }
+            return out;
+        }
+
+        // Bold's chords for `focus`: the triads of the home key's parallel modes, then of the
+        // home scale on each key round the circle (0, -1, +1, -2 … +6), each chord once as first
+        // found (so in its flattest spelling), the Bold ones only, nearest first, then by kind,
+        // then by root above the focus.
+        inline std::vector<Ranked> boldCandidates (const ChordId& focus, int homeKey, Scale homeScale)
+        {
+            std::vector<Ranked> out;
+            if (! focus.valid())
+                return out;
+            const int key = mod12 (homeKey);
+            std::vector<PaletteCell> seen;
+            const auto scan = [&] (int paletteKey, Scale paletteScale, int fifths)
+            {
+                PaletteContext ctx;
+                ctx.paletteKey = paletteKey;
+                ctx.paletteScale = paletteScale;
+                ctx.homeKey = key;
+                ctx.homeScale = homeScale;
+                ctx.fifths = fifths;
+                const PaletteGrid grid = buildPalette (ctx);
+                if (const PaletteRow* row = grid.row ("triad"))
+                    for (const auto& c : row->cells)
+                    {
+                        if (! c.exists || std::any_of (seen.begin(), seen.end(), [&] (const PaletteCell& s) { return sameChord (s, c); }))
+                            continue;
+                        seen.push_back (c);
+                        const Relation r = boldRelationTo (focus, ChordId::of (c), key, homeScale);
+                        if (r.highlighted)
+                            out.push_back ({ c, r, boldKind (focus, ChordId::of (c), r.common, key, homeScale) });
+                    }
+            };
+            for (Scale m : parallelModes (homeScale))
+                scan (key, m, 0);
+            for (int step = 1; step <= 6; ++step)
+            {
+                scan (keyAtFifths (key, -step), homeScale, -step);
+                scan (keyAtFifths (key, step), homeScale, step);
+            }
+            std::stable_sort (out.begin(), out.end(), [&] (const Ranked& a, const Ranked& b)
+            {
+                if (a.relation.distance != b.relation.distance) return a.relation.distance < b.relation.distance;
+                if (a.kind != b.kind)                           return a.kind < b.kind;
+                return mod12 (a.cell.root - focus.root) < mod12 (b.cell.root - focus.root);
+            });
+            return out;
+        }
     }
 
     //==========================================================================
@@ -244,14 +504,25 @@ namespace chordzimmer
         }
     }
 
-    // Up to `count` palette cells to follow `focus` (the home palette's triads; the dominant
-    // degree as its 7th chord when the palette has one).
-    inline std::vector<PaletteCell> nextChords (const ChordId& focus, int homeKey, Scale homeScale, int count = 5)
+    // Up to `count` palette cells to follow `focus`. Function: the home palette's triads (the
+    // dominant degree as its 7th chord when the palette has one); Smooth and Bold: their lists
+    // (see the top of this file).
+    inline std::vector<PaletteCell> nextChords (const ChordId& focus, int homeKey, Scale homeScale, int count = 5,
+                                                RelationLens lens = RelationLens::Function)
     {
         using namespace relations_detail;
         std::vector<PaletteCell> out;
         if (! focus.valid())
             return out;
+        if (lens != RelationLens::Function)
+        {
+            const auto ranked = lens == RelationLens::Smooth ? smoothCandidates (focus, homeKey, homeScale, true, -1)
+                                                             : boldCandidates (focus, homeKey, homeScale);
+            for (const auto& r : ranked)
+                if ((int) out.size() < count)
+                    out.push_back (r.cell);
+            return out;
+        }
         const PaletteGrid grid = homeGrid (homeKey, homeScale);
         const bool minorHome = scaleInfo (homeScale).semitones[2] == 3;
 
@@ -302,7 +573,8 @@ namespace chordzimmer
         std::string reason;
     };
 
-    inline std::vector<Replacement> replacementsFor (const ProgressionChord& c, int homeKey, Scale homeScale, size_t limit = 12)
+    inline std::vector<Replacement> replacementsFor (const ProgressionChord& c, int homeKey, Scale homeScale, size_t limit = 12,
+                                                     RelationLens lens = RelationLens::Function)
     {
         std::vector<Replacement> out;
         if (c.chord.empty())
@@ -314,9 +586,53 @@ namespace chordzimmer
             return std::any_of (out.begin(), out.end(), [&] (const Replacement& r)
                                 { return r.chord.root == w.root && r.chord.relativeMask() == w.relativeMask(); });
         };
-        for (const auto& s : substitutesFor (c.chord, homeKey, homeScale))
-            if (! seen (s.chord) && out.size() < limit)
-                out.push_back ({ s.chord, s.reason });
+        const auto substitutes = [&]
+        {
+            for (const auto& s : substitutesFor (c.chord, homeKey, homeScale))
+                if (! seen (s.chord) && out.size() < limit)
+                    out.push_back ({ s.chord, s.reason });
+        };
+        const auto semitones = [] (int n) { return std::to_string (n) + (n == 1 ? " semitone" : " semitones"); };
+        if (lens == RelationLens::Smooth || lens == RelationLens::Bold)
+        {
+            const ChordId id = ChordId::of (c);
+            const auto ranked = lens == RelationLens::Smooth ? relations_detail::smoothCandidates (id, homeKey, homeScale, false, maxSmoothDistance)
+                                                             : relations_detail::boldCandidates (id, homeKey, homeScale);
+            const Spelling sp = makeSpelling (relations_detail::mod12 (homeKey), homeScale);
+            // At most `maxLensReplacements` from the lens first, so the substitutes keep a place;
+            // then the substitutes; then the rest of the lens's chords while there's room.
+            const auto addLens = [&] (size_t upTo)
+            {
+                for (const auto& r : ranked)
+                {
+                    if (out.size() >= upTo)
+                        break;
+                    const WorkspaceChord w = progressionChordFromCell (r.cell).chord;
+                    if (seen (w))
+                        continue;
+                    std::string reason;
+                    if (lens == RelationLens::Smooth)
+                        reason = (r.relation.label.empty() ? std::string() : r.relation.label + ": ") + semitones (r.relation.distance) + " apart, "
+                               + std::to_string (r.relation.common) + " in common";
+                    else
+                    {
+                        using namespace relations_detail;
+                        const Scale from = borrowedFrom (r.cell.pitchClasses, homeKey, homeScale);
+                        reason = r.kind == Mix        ? "borrowed from " + std::string (sp.name (mod12 (homeKey))) + " " + scaleInfo (from).name
+                               : r.kind == Mediant    ? std::string ("chromatic mediant")
+                               : r.kind == Neapolitan ? std::string ("a semitone up (bII)")
+                                                      : std::string ("a tritone away");
+                        reason += ", " + semitones (r.relation.distance) + " apart";
+                    }
+                    out.push_back ({ w, reason });
+                }
+            };
+            addLens (std::min (limit, maxLensReplacements));
+            substitutes();
+            addLens (limit);
+            return out;
+        }
+        substitutes();
 
         // The home palette's chords sharing two or more notes, nearest first.
         PaletteContext ctx;

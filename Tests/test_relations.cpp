@@ -185,6 +185,93 @@ static void testReplace()
     check (unique, "each chord once, and never C itself");
 }
 
+// Lenses (1.4): every expectation worked out by hand from the voice-leading distances above
+// (C to Em 1, Am 2, F and G 3, Dm and Bdim 5) and the modes of C major.
+static void testLenses()
+{
+    std::cout << "== Lenses ==\n";
+    check (std::string (lensName (RelationLens::Function)) == "Function" && std::string (lensName (RelationLens::Smooth)) == "Smooth"
+               && std::string (lensName (RelationLens::Bold)) == "Bold" && lensFromIndex (7) == RelationLens::Function,
+           "three lenses, Function first; an unknown index is Function");
+    const auto g = buildPalette (home (C, Scale::Major));
+    const auto cMaj = ChordId::of (cell (g, "triad", 0));
+    const ChordId cm { mask ({ C, Eb, G }), C }, am { mask ({ A, C, E }), A };
+
+    // Function stays as it was through paletteRelations' default.
+    check (badges (g, cMaj, "I", true) == "F:IV G:V Am:rel G7:V7 Am7:rel G7b9:V7 G7#9:V7", "Function is the default");
+
+    // Smooth: P, L and R between triads a move apart.
+    check (smoothRelationTo (cMaj, cm).label == "P" && smoothRelationTo (cMaj, cm).distance == 1, "C to Cm: P, 1 semitone");
+    check (smoothRelationTo (cMaj, ChordId::of (cell (g, "triad", 2))).label == "L", "C to Em: L (C down to B)");
+    check (smoothRelationTo (cMaj, ChordId::of (cell (g, "triad", 5))).label == "R", "C to Am: R (G up to A)");
+    check (smoothRelationTo (am, ChordId::of (cell (g, "triad", 3))).label == "L" && smoothRelationTo (am, cMaj).label == "R",
+           "Am to F: L (E up to F); Am to C: R");
+    const auto smooth = paletteRelations (g, cMaj, "I", true, RelationLens::Smooth);
+    const auto lit = [&] (const std::array<std::array<Relation, numPaletteColumns>, numTierVariants>& rel, const char* row)
+    {
+        std::string s;
+        const size_t v = (size_t) g.row (row)->variant;
+        for (size_t d = 0; d < 7; ++d)
+            if (rel[v][d].related())
+                s += (s.empty() ? "" : " ") + g.rows[v].cells[d].name + (rel[v][d].label.empty() ? "" : ":" + rel[v][d].label);
+        return s;
+    };
+    check (lit (smooth, "triad") == "Em:L F G Am:R", "Smooth, focus C: Em (1) F (3) G (3) Am (2) light; Dm and Bdim (5) fade (" + lit (smooth, "triad") + ")");
+    // Next ▸, the nearest on each root: Em 1; Am7 2 with 3 in common (beats Am, 2 in common);
+    // Fmaj7 3 with 2 (beats F, 1); G 3 with 1 (G7 is 4); Dm7 5 with 1 (beats Dm 5 with 0 and Bdim 5 with 0).
+    check (names (nextChords (cMaj, C, Scale::Major, 5, RelationLens::Smooth)) == "Em Am7 Fmaj7 G Dm7",
+           "Smooth Next after C: Em Am7 Fmaj7 G Dm7 (" + names (nextChords (cMaj, C, Scale::Major, 5, RelationLens::Smooth)) + ")");
+
+    // Bold: the C minor palette against C, all borrowed from C minor ("mix"), Cm itself (C's
+    // root) not.
+    const auto minorPalette = buildPalette (home (C, Scale::Major, 0, Scale::NaturalMinor));
+    const auto bold = paletteRelations (minorPalette, cMaj, "I", true, RelationLens::Bold);
+    std::string b;
+    for (size_t d = 0; d < 7; ++d)
+    {
+        const auto& r = bold[(size_t) minorPalette.row ("triad")->variant][d];
+        if (r.related())
+            b += (b.empty() ? "" : " ") + minorPalette.row ("triad")->cells[d].name + ":" + r.label;
+    }
+    check (b == "Ddim:mix Eb:mix Fm:mix Gm:mix Ab:mix Bb:mix", "Bold, C minor's palette against C: " + b);
+    check (! paletteRelations (g, cMaj, "I", true, RelationLens::Bold)[(size_t) g.row ("triad")->variant][1].related(),
+           "Bold: the home palette's own triads (Dm) don't light");
+    // The other kinds, where no parallel mode can lend (Hungarian minor is a family of one).
+    const auto kind = [&] (std::initializer_list<int> pcs, int root) { return boldRelationTo (cMaj, { mask (pcs), root }, C, Scale::HungarianMinor).label; };
+    check (kind ({ Db, F, Ab }, Db) == "bII" && kind ({ Gb, Bb, Db }, Gb) == "tt" && kind ({ E, Ab, B }, E) == "med" && kind ({ Ab, C, Eb }, Ab) == "med"
+               && kind ({ G, Bb, D }, G).empty() && kind ({ A, C, E }, A).empty(),
+           "Db bII, F# tt, E and Ab chromatic mediants (1 note in common), Gm and Am (other quality) none");
+    // Next ▸: at 2 semitones Edim (C Mixolydian), Fm and Ab (C minor), all "mix" and so before
+    // E (med), by root above C; then Db (C Phrygian, 3).
+    check (names (nextChords (cMaj, C, Scale::Major, 5, RelationLens::Bold)) == "Edim Fm Ab E Db",
+           "Bold Next after C: Edim Fm Ab E Db (" + names (nextChords (cMaj, C, Scale::Major, 5, RelationLens::Bold)) + ")");
+
+    // Replace with ▸ follows the lens, the substitutes after.
+    const auto c = progressionChordFromCell (cell (g, "triad", 0));
+    const auto smoothList = replacementsFor (c, C, Scale::Major, 12, RelationLens::Smooth);
+    check (smoothList.size() == 12 && smoothList[0].reason == "L: 1 semitone apart, 2 in common" && smoothList[1].reason == "2 semitones apart, 3 in common"
+               && smoothList[2].reason == "R: 2 semitones apart, 2 in common",
+           "Smooth Replace for C: Em (L), Am7, Am (R) first (" + (smoothList.empty() ? std::string() : smoothList[0].reason) + ")");
+    const auto boldList = replacementsFor (c, C, Scale::Major, 12, RelationLens::Bold);
+    check (boldList.size() == 12 && boldList[0].reason == "borrowed from C Mixolydian, 2 semitones apart"
+               && boldList[1].reason == "borrowed from C Natural Minor, 2 semitones apart",
+           "Bold Replace for C: Edim from C Mixolydian, Fm from C minor (" + (boldList.size() > 1 ? boldList[1].reason : std::string()) + ")");
+    // Bold finds twelve for C; only eight go before the substitutes, which take the last four
+    // (Am a 3rd below, Em a 3rd above, Cm, Csus2).
+    std::string tail;
+    for (size_t i = 8; i < boldList.size(); ++i)
+        tail += (tail.empty() ? "" : " | ") + boldList[i].reason;
+    check (boldList.size() == 12 && boldList[7].reason.find ("apart") != std::string::npos
+               && tail == "a 3rd below | a 3rd above | parallel minor | sus2",
+           "Bold Replace: 8 Bold chords, then the substitutes (" + tail + ")");
+    // Smooth has seven within 3 semitones (Em Am7 Am Em7 Fmaj7 F G): all before the substitutes,
+    // which skip Am and Em (already there).
+    check (smoothList[6].reason.find ("3 semitones apart") != std::string::npos && smoothList[7].reason == "parallel minor",
+           "Smooth Replace: its seven, then the substitutes from Cm (" + smoothList[7].reason + ")");
+    check (nextChords ({}, C, Scale::Major, 5, RelationLens::Bold).empty() && replacementsFor ({}, C, Scale::Major, 12, RelationLens::Smooth).empty(),
+           "no focus, no chord: nothing in any lens");
+}
+
 int main()
 {
     testDistance();
@@ -192,5 +279,6 @@ int main()
     testAMinor();
     testNext();
     testReplace();
+    testLenses();
     return testutil::finish ("test_relations");
 }

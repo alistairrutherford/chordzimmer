@@ -22,6 +22,10 @@
 // and its voice-leading distance as a number; cells with no function and under two notes in
 // common fade; the focus has a white ring. Next ▸, beside the toggle, suggests five follow-ups
 // (click to hear, double-click to add at the marker).
+//
+// Lenses (1.4), the menu button beside the toggle: Function (the above), Smooth (cells within 3
+// semitones of voice leading light, P/L/R tags) or Bold (borrowed "mix", chromatic mediants
+// "med", "bII", "tt"); Next ▸ follows the lens, and so does the timeline's Replace with ▸.
 #pragma once
 
 #include "Keyboards.h"
@@ -81,6 +85,11 @@ namespace chordzimmer::ui
         const ChordId& getFocus() const noexcept { return focus; }
         bool relationsShown() const noexcept { return relationsButton.getToggleState(); }
         void showRelations (bool);
+        // Lenses (1.4, Relations.h): which relations light, and what Next ▸ offers.
+        void setLens (RelationLens);
+        RelationLens getLens() const noexcept { return lens; }
+        juce::TextButton lensButton;
+        std::function<void (RelationLens)> onLens;   // the menu chose a lens
         const Relation& relationOf (int variant, int degree) const noexcept { return relations[(size_t) variant][(size_t) degree]; }
         std::function<void (const PaletteCell&)> onFocus;   // a cell was clicked
         juce::TextButton relationsButton { "Relations" };
@@ -130,6 +139,7 @@ namespace chordzimmer::ui
         void endPreview();
         void showMenu (CellRef);
         void updateRelations();
+        void showLensMenu();
 
         ChordZimmerProcessor& processor;
         PaletteContext context;
@@ -148,6 +158,7 @@ namespace chordzimmer::ui
         ChordId focus;
         std::string focusNumeral;
         bool focusTonic = false;
+        RelationLens lens = RelationLens::Function;
         std::array<std::array<Relation, numPaletteColumns>, numTierVariants> relations {};
 
         static constexpr int padding = 10, titleHeight = 22, headerHeight = 30, labelWidth = 52, scrollWidth = 6;

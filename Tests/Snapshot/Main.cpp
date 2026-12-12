@@ -1038,8 +1038,34 @@ static void testRelations (const juce::File& fixtures, const juce::File& out, bo
                && p->undoState().undoLabel == "Replace chord",
            "Replace with ▸ (" + juce::String (list.empty() ? "" : list.front().reason) + "): the Verse's C becomes Am, one undo step");
 
-    palette.showRelations (false);
-    check (! palette.next.isVisible(), "toggled off: Next hides");
+    // Lenses (1.4): the lens button's menu sets the palette's lens, the timeline's Replace with ▸
+    // follows it, and it's saved with the plug-in.
+    check (palette.getLens() == RelationLens::Function && palette.lensButton.getButtonText().startsWith ("Function"), "the lens starts on Function");
+    const auto cAt = palette.cellBounds ({ 3, 0 }).getCentre();
+    palette.mouseDown (mouse (palette, cAt));
+    palette.mouseUp (mouse (palette, cAt, {}));
+    palette.setLens (RelationLens::Smooth);
+    palette.onLens (RelationLens::Smooth);
+    editor->refreshNow();
+    check (palette.getFocus().root == 0 && palette.relationOf (3, 2).label == "L" && palette.relationOf (3, 5).label == "R"
+               && ! palette.relationOf (3, 1).related() && nextNames() == "Em Am7 Fmaj7 G Dm7" && t.getRelationLens() == RelationLens::Smooth,
+           "Smooth, focus C: Em L, Am R, Dm fades; Next Em Am7 Fmaj7 G Dm7; the timeline follows (" + nextNames() + ")");
+    snapshot (*editor, "editor-relations-smooth", fixtures, out, update);
+    palette.setLens (RelationLens::Bold);
+    palette.onLens (RelationLens::Bold);
+    editor->refreshNow();
+    check (nextNames() == "Edim Fm Ab E Db" && (int) p->uiState.getProperty ("relationsLens", -1) == (int) RelationLens::Bold,
+           "Bold, focus C: Next Edim Fm Ab E Db; saved (" + nextNames() + ")");
+    closeEditor (*p, editor);
+    editor = openEditor (*p);
+    check (editor->getPalette().getLens() == RelationLens::Bold && editor->getPalette().lensButton.getButtonText().startsWith ("Bold")
+               && editor->getTimeline().getRelationLens() == RelationLens::Bold,
+           "reopened: Bold again, on the palette and the timeline");
+    editor->getPalette().setLens (RelationLens::Function);
+    editor->getPalette().onLens (RelationLens::Function);
+
+    editor->getPalette().showRelations (false);
+    check (! editor->getPalette().next.isVisible(), "toggled off: Next hides");
     closeEditor (*p, editor);
 }
 

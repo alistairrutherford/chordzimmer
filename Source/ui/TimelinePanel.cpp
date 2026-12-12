@@ -1156,9 +1156,11 @@ namespace chordzimmer::ui
             const int pc = (homeKey + k) % 12;
             bass.addItem (juce::String (sp.name (pc)), true, c->bass == pc, [self, r, pc] { if (self) self->setBass (r, pc); });
         }
-        // Replace with ▸ (PLAN.md §3.5): its substitutes, then the palette chords nearest it.
+        // Replace with ▸ (PLAN.md §3.5): in the palette's lens (1.4); for Function its
+        // substitutes, then the palette chords nearest it.
         juce::PopupMenu replace;
-        for (const auto& rep : replacementsFor (*c, homeKey, homeScale))
+        replace.addSectionHeader (juce::String (lensName (relationLens)) + " lens");
+        for (const auto& rep : replacementsFor (*c, homeKey, homeScale, 12, relationLens))
         {
             auto with = *c;
             with.chord = rep.chord;
@@ -1168,7 +1170,7 @@ namespace chordzimmer::ui
                              [self, r, chord = rep.chord] { if (self) self->replaceChordWith (r, chord); });
         }
         menu.addSectionHeader (juce::String::fromUTF8 (labelFor (*c).name.c_str()));
-        menu.addSubMenu (juce::String::fromUTF8 ("Replace with"), replace, replace.getNumItems() > 0);
+        menu.addSubMenu (juce::String::fromUTF8 ("Replace with"), replace, replace.getNumItems() > 1);
         menu.addSubMenu ("Inversion", inversion);
         menu.addSubMenu ("Octave", octave);
         menu.addSubMenu ("Bass note", bass);

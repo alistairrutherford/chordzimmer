@@ -114,6 +114,8 @@ namespace chordzimmer::ui
         bool setOctave (ChordRef, int);
         bool setBass (ChordRef, int pitchClass);
         bool replaceChordWith (ChordRef, const WorkspaceChord&);         // Replace with ▸ (Phase 6)
+        void setRelationLens (RelationLens l) noexcept { relationLens = l; }   // Replace with ▸ follows it (1.4)
+        RelationLens getRelationLens() const noexcept { return relationLens; }
         void startRenaming (int section);
 
         // The next slot: its suggestions (best first), the one it shows, and adding it.
@@ -216,6 +218,7 @@ namespace chordzimmer::ui
 
         int homeKey = 0;
         Scale homeScale = Scale::Major;
+        RelationLens relationLens = RelationLens::Function;
         int beatsPerBar = 4;
         double playhead = -1.0;
         int playingChord = -1;

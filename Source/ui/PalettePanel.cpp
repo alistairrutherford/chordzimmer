@@ -93,6 +93,10 @@ namespace chordzimmer::ui
         relationsButton.setClickingTogglesState (true);
         relationsButton.onClick = [this] { showRelations (relationsButton.getToggleState()); };
         addAndMakeVisible (relationsButton);
+        lensButton.setComponentID ("ui.relationsLens");
+        lensButton.onClick = [this] { showLensMenu(); };
+        addAndMakeVisible (lensButton);
+        setLens (RelationLens::Function);
         followBox.setComponentID ("ui.follow");
         followBox.onClick = [this] { if (onFollow) onFollow (followBox.getToggleState()); };
         addAndMakeVisible (followBox);
@@ -166,8 +170,38 @@ namespace chordzimmer::ui
 
     void PalettePanel::updateRelations()
     {
-        relations = paletteRelations (grid, focus, focusNumeral, focusTonic);
-        next.setChords (nextChords (focus, context.homeKey, context.homeScale));
+        relations = paletteRelations (grid, focus, focusNumeral, focusTonic, lens);
+        next.setChords (nextChords (focus, context.homeKey, context.homeScale, 5, lens));
+    }
+
+    void PalettePanel::setLens (RelationLens l)
+    {
+        lens = l;
+        lensButton.setButtonText (juce::String (lensName (l)) + juce::String::fromUTF8 (" \xe2\x96\xbe"));
+        updateRelations();
+        repaint();
+    }
+
+    void PalettePanel::showLensMenu()
+    {
+        static constexpr const char* hints[numRelationLenses] = {
+            "Function: V, IV, relative, tritone sub",
+            "Smooth: fewest notes moving (P, L, R)",
+            "Bold: borrowed, mediants, bII, tritone",
+        };
+        juce::Component::SafePointer<PalettePanel> self (this);
+        juce::PopupMenu menu;
+        menu.addSectionHeader ("Relations lens");
+        for (int i = 0; i < numRelationLenses; ++i)
+            menu.addItem (hints[i], true, (int) lens == i, [self, i]
+            {
+                if (self == nullptr)
+                    return;
+                self->setLens (lensFromIndex (i));
+                if (self->onLens)
+                    self->onLens (lensFromIndex (i));
+            });
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&lensButton));
     }
 
     int PalettePanel::matchRank (int v, int d) const noexcept
@@ -272,8 +306,9 @@ namespace chordzimmer::ui
     {
         const auto title = getLocalBounds().reduced (padding).removeFromTop (titleHeight);
         relationsButton.setBounds (title.withX (title.getX() + 70).withWidth (78).reduced (0, 1));
-        followBox.setBounds (title.withX (title.getX() + 158).withWidth (70));
-        next.setBounds (title.withX (title.getX() + 236).withWidth (juce::jmax (0, juce::jmin (380, title.getWidth() - 236 - 210))).reduced (0, 1));
+        lensButton.setBounds (title.withX (title.getX() + 151).withWidth (82).reduced (0, 1));
+        followBox.setBounds (title.withX (title.getX() + 242).withWidth (70));
+        next.setBounds (title.withX (title.getX() + 318).withWidth (juce::jmax (0, juce::jmin (380, title.getWidth() - 318 - 210))).reduced (0, 1));
         scrollRows (0);   // keep the rows within range at the new height
     }
 

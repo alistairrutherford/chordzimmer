@@ -7,7 +7,7 @@ namespace chordzimmer
     {
         const juce::Identifier keyboardId ("keyboard"), widthId ("width"), heightId ("height"),
                                paletteFifthsId ("paletteFifths"), paletteScaleId ("paletteScale"), snapId ("snap"), zoomId ("zoom"),
-                               followId ("follow");
+                               followId ("follow"), lensId ("relationsLens");
     }
 
     ChordZimmerEditor::ChordZimmerEditor (ChordZimmerProcessor& p)
@@ -46,6 +46,16 @@ namespace chordzimmer
         {
             processor.uiState.setProperty (followId, on, nullptr);
             followed = {};
+        };
+
+        // The Relations lens (1.4): saved with the plug-in; Replace with ▸ follows it too.
+        const auto lens = lensFromIndex ((int) ui.getProperty (lensId, 0));
+        palette.setLens (lens);
+        timeline.setRelationLens (lens);
+        palette.onLens = [this] (RelationLens l)
+        {
+            processor.uiState.setProperty (lensId, (int) l, nullptr);
+            timeline.setRelationLens (l);
         };
 
         const int snap = ui.getProperty (snapId, (int) defaultSnap);

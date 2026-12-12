@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.4.0 (2026-12-12): Relations lenses
+
+- **A lens for Relations:** a menu button beside the Relations toggle (saved with the plug-in,
+  Function at first) chooses what lights on the palette and what Next ▸ and the timeline's
+  *Replace with ▸* offer:
+  - **Function**, as before: V/x, IV/x, the relative, the tritone sub, two notes in common.
+  - **Smooth**, voice leading: chords whose notes move 1–3 semitones in all from the focus;
+    triads one move apart are tagged **P** (C–Cm), **L** (C–Em) and **R** (C–Am). Next ▸ is the
+    home palette's nearest triad, 7th or maj7 on each root (after C: Em Am7 Fmaj7 G Dm7).
+  - **Bold**, contrast with a thread back: **mix** (out of the home scale but in one of its
+    parallel modes on the home key: Fm, Ab, Bb in C major), **med** (a chromatic mediant: same
+    quality, root a 3rd away, at most one note in common), **bII** and **tt** (the same quality
+    a tritone away). Next ▸ looks across the parallel modes and every key round the circle
+    (after C: Edim Fm Ab E Db); *Replace with ▸* says where each comes from ("borrowed from C
+    Mixolydian").
+- In Smooth and Bold, *Replace with ▸* lists at most 8 of the lens's chords, then the usual
+  substitutes (a 3rd below and above, parallel, sus …), then more of the lens's if there's room.
+- The next slot keeps Function's suggestions in every lens.
+- `RelationLens`, `smoothRelationTo`, `boldRelationTo` and the lens arguments of
+  `paletteRelations`, `nextChords` and `replacementsFor` in `Relations.h`; `Relation::related()`
+  now reads a `highlighted` flag set by each lens. `test_relations`' lens checks (by hand), the
+  snapshot test's lens checks and the `editor-relations-smooth` reference; the other references
+  redrawn for the new button.
+
 ## 1.3.0 (2026-11-29): the next slot
 
 Published as a GitHub release, as a universal macOS zip (signed ad hoc, not notarized).

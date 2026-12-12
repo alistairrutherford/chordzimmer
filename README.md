@@ -7,7 +7,7 @@ key; **borrowing** around the circle of fifths and from parallel modes; a sectio
 MIDI clips. It makes no sound itself: it sends MIDI to an instrument on another track.
 It's a fork of [ChordMonkey](../chordmonkey). The plan and its status are in [PLAN.md](PLAN.md).
 
-**Version 1.2.1** (2026-11-25: the playing chord stands out; 1.2.0 added Follow; 1.1.0 tuned the MIDI import on real files; 1.0.0 finished PLAN.md's phases). What changed:
+**Version 1.4.0** (2026-12-12: Relations lenses; 1.3.0 added the next slot; 1.2.1 made the playing chord stand out; 1.2.0 added Follow; 1.1.0 tuned the MIDI import on real files; 1.0.0 finished PLAN.md's phases). What changed:
 [CHANGELOG.md](CHANGELOG.md).
 
 ![The ChordZimmer editor in the Night Studio theme](docs/editor.png)
@@ -37,7 +37,10 @@ It's a fork of [ChordMonkey](../chordmonkey). The plan and its status are in [PL
   Add puts it in).
 - **Relations** (the palette's title row): for the chord last chosen, each palette chord's
   function (V/vi, IV, rel, sub), notes in common and voice-leading distance, and **Next ▸**, five
-  usual follow-ups.
+  usual follow-ups. The **lens** beside it (1.4) changes what lights: **Function** (the above),
+  **Smooth** (chords whose notes move 3 semitones or fewer in all, with P, L and R between
+  triads) or **Bold** (borrowed chords, chromatic mediants, bII, the tritone). Next ▸ and the
+  timeline's *Replace with ▸* follow the lens.
 - **Follow** (the palette's title row, a tick box): the chord playing, from the timeline or a
   keyboard, is brought into view: the palette scrolls to its row, and steps round the circle of
   fifths to its key when it's borrowed. Once each time the chord changes, so ◀ ▶ stay yours
