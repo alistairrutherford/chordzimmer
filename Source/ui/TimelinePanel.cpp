@@ -54,9 +54,8 @@ namespace chordzimmer::ui
         return processor.writeSelectionExport (selection, chordsOnly, error);
     }
 
-    void SelectionDragHandle::paint (juce::Graphics& g)
+    static void paintDragPill (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& label, bool enabled, bool dragging)
     {
-        auto r = getLocalBounds().toFloat().reduced (0.5f);
         const float radius = r.getHeight() * 0.5f;
         if (enabled)
         {
@@ -76,6 +75,11 @@ namespace chordzimmer::ui
         g.setFont (font (11.0f, true));
         g.setColour (enabled ? colours::text : colours::faint);
         g.drawFittedText (label, r.toNearestInt().withTrimmedRight (8), juce::Justification::centredLeft, 1, 0.7f);
+    }
+
+    void SelectionDragHandle::paint (juce::Graphics& g)
+    {
+        paintDragPill (g, getLocalBounds().toFloat().reduced (0.5f), label, enabled, dragging);
     }
 
     void SelectionDragHandle::mouseDown (const juce::MouseEvent&) { dragging = false; }
@@ -111,9 +115,87 @@ namespace chordzimmer::ui
     }
 
     //==========================================================================
-    TimelinePanel::TimelinePanel (ChordZimmerProcessor& p, Bindings& b) : dragHandle (p), processor (p), bindings (b)
+    MelodyDragHandle::MelodyDragHandle (ChordZimmerProcessor& p) : processor (p)
+    {
+        setComponentID ("ui.dragMelody");
+        setMouseCursor (juce::MouseCursor::DraggingHandCursor);
+    }
+
+    void MelodyDragHandle::update (const ChordProgression& prog, int beatsPerBar)
+    {
+        const int n = (int) prog.melody.size();
+        juce::String text = "Drag melody", tip;
+        if (n == 0)
+            tip = "Drag melody: put notes in the melody lane first";
+        else
+        {
+            int last = 0;
+            for (const auto& m : prog.melody)
+                last = juce::jmax (last, (int) m.end());
+            text << ": " << n << (n == 1 ? " note" : " notes");
+            tip << "Drag into a track: the melody (" << n << (n == 1 ? " note, " : " notes, ") << lengthText (last, beatsPerBar)
+                << ") as a MIDI clip of its own, from the timeline's start.";
+        }
+        enabled = n > 0;
+        if (text != label)
+        {
+            label = text;
+            repaint();
+        }
+        setTooltip (tip);
+    }
+
+    void MelodyDragHandle::paint (juce::Graphics& g)
+    {
+        paintDragPill (g, getLocalBounds().toFloat().reduced (0.5f), label, enabled, dragging);
+    }
+
+    void MelodyDragHandle::mouseDown (const juce::MouseEvent&) { dragging = false; }
+
+    void MelodyDragHandle::mouseDrag (const juce::MouseEvent& e)
+    {
+        if (dragging || ! enabled || e.getDistanceFromDragStart() < 4)
+            return;
+        juce::String error;
+        const auto file = processor.writeMelodyExport (error);
+        if (! file.existsAsFile())
+        {
+            setTooltip (error);
+            return;
+        }
+        dragging = true;
+        repaint();
+        juce::DragAndDropContainer::performExternalDragDropOfFiles ({ file.getFullPathName() }, false, this,
+                                                                    [safe = juce::Component::SafePointer<MelodyDragHandle> (this)]
+        {
+            if (safe != nullptr)
+            {
+                safe->dragging = false;
+                safe->repaint();
+            }
+        });
+    }
+
+    void MelodyDragHandle::mouseUp (const juce::MouseEvent&)
+    {
+        dragging = false;
+        repaint();
+    }
+
+    //==========================================================================
+    TimelinePanel::TimelinePanel (ChordZimmerProcessor& p, Bindings& b) : dragHandle (p), melodyHandle (p), processor (p), bindings (b)
     {
         addAndMakeVisible (dragHandle);
+        addChildComponent (melodyHandle);
+        melodyButton.setComponentID ("ui.melody");
+        melodyButton.setClickingTogglesState (true);
+        melodyButton.onClick = [this]
+        {
+            setMelodyShown (melodyButton.getToggleState());
+            if (onMelodyShown)
+                onMelodyShown (melodyOn);
+        };
+        addAndMakeVisible (melodyButton);
         importButton.setComponentID ("ui.importMidi");
         importButton.onClick = [this] { chooseAndImport(); };
         addAndMakeVisible (importButton);
@@ -202,6 +284,7 @@ namespace chordzimmer::ui
             dirty = true;
         }
         dragHandle.update (model, selected, homeKey, homeScale, beatsPerBar);
+        melodyHandle.update (model, beatsPerBar);
         if (dirty)
             repaint();
     }
@@ -214,6 +297,9 @@ namespace chordzimmer::ui
         insertAt = clampInsertPoint (model, insertAt);
         if (renaming >= model.numSections())
             finishRenaming (false);
+        if (noteSelected >= (int) model.melody.size())
+            noteSelected = -1;
+        fitLane();
         updateGhost();
         updateScrollBar();
         repaint();
@@ -365,6 +451,8 @@ namespace chordzimmer::ui
 
     bool TimelinePanel::deleteSelection()
     {
+        if (melodyOn && noteSelected >= 0)
+            return deleteNote (noteSelected);
         const Selection sel = selected;
         const InsertPoint before = markerAfter (model, sel);
         const bool did = edit ("Delete", [&] (ChordProgression& q, Selection& out)
@@ -532,7 +620,8 @@ namespace chordzimmer::ui
 
     juce::Rectangle<int> TimelinePanel::chordArea() const
     {
-        return getLocalBounds().reduced (padding).withTrimmedTop (titleHeight + rulerHeight + tabHeight).withTrimmedBottom (scrollHeight + 2);
+        return getLocalBounds().reduced (padding).withTrimmedTop (titleHeight + rulerHeight + tabHeight)
+                   .withTrimmedBottom (scrollHeight + 2 + (melodyOn ? laneHeight + laneGap : 0));
     }
 
     TimelineGeometry TimelinePanel::geometry() const
@@ -621,6 +710,10 @@ namespace chordzimmer::ui
         dragHandle.setBounds (titleRow.removeFromRight (dragHandleWidth).reduced (0, 1).translated (0, -2));
         titleRow.removeFromRight (6);
         importButton.setBounds (titleRow.removeFromRight (importButtonWidth).reduced (0, 1).translated (0, -2));
+        titleRow.removeFromRight (6);
+        melodyButton.setBounds (titleRow.removeFromRight (melodyButtonWidth).reduced (0, 1).translated (0, -2));
+        titleRow.removeFromRight (6);
+        melodyHandle.setBounds (titleRow.removeFromRight (melodyHandleWidth).reduced (0, 1).translated (0, -2));
         updateScrollBar();
         if (renaming >= 0)
             startRenaming (renaming);
@@ -645,7 +738,9 @@ namespace chordzimmer::ui
             g.setFont (font (11.0f));
             g.drawText (juce::String (prog.numSections()) + (prog.numSections() == 1 ? " section, " : " sections, ") + juce::String (prog.numChords())
                             + (prog.numChords() == 1 ? " chord, " : " chords, ") + lengthText (prog.totalTicks(), beatsPerBar),
-                        getLocalBounds().reduced (padding).removeFromTop (titleHeight).withTrimmedRight (dragHandleWidth + importButtonWidth + 16), juce::Justification::centredRight);
+                        getLocalBounds().reduced (padding).removeFromTop (titleHeight)
+                            .withTrimmedRight (dragHandleWidth + importButtonWidth + melodyButtonWidth + 28 + (melodyOn ? melodyHandleWidth + 6 : 0)),
+                        juce::Justification::centredRight);
         }
 
         const auto ruler = rulerArea(), tabs = tabArea(), chords = chordArea();
@@ -870,11 +965,14 @@ namespace chordzimmer::ui
         else if (drag == Drag::None && ! (l.hasGhost && insertX (l, insertAt) == l.ghost.x0) && (hasKeyboardFocus (true) || ! prog.empty()))
             markerLine (insertAt, false);
 
+        if (melodyOn)
+            paintLane (g, l);
+
         // The playhead: an amber line with a short fading trail.
         if (playhead >= 0.0 && ! prog.empty())
         {
             const float x = (float) l.xOfBeat (std::fmod (playhead, juce::jmax (1.0e-9, prog.totalBeats())));
-            const float top = (float) ruler.getY(), bottom = (float) chords.getBottom();
+            const float top = (float) ruler.getY(), bottom = (float) (melodyOn ? laneArea().getBottom() : chords.getBottom());
             g.setGradientFill (juce::ColourGradient::horizontal (night::accent.withAlpha (0.0f), x - 26.0f, night::accent.withAlpha (0.22f), x));
             g.fillRect (juce::Rectangle<float> (x - 26.0f, top, 26.0f, bottom - top));
             g.setColour (night::accent);
@@ -890,6 +988,13 @@ namespace chordzimmer::ui
         if (renaming >= 0)
             finishRenaming (true);
         grabKeyboardFocus();
+        if (laneMouseDown (e))
+            return;
+        if (noteSelected >= 0)
+        {
+            noteSelected = -1;
+            repaint();
+        }
         const auto hit = hitAt (e.position);
         const bool isChord = hit.kind == TimelineHit::Kind::Chord || hit.kind == TimelineHit::Kind::ChordEdge;
         const bool isSection = hit.kind == TimelineHit::Kind::Section || hit.kind == TimelineHit::Kind::SectionEdge;
@@ -966,6 +1071,11 @@ namespace chordzimmer::ui
 
     void TimelinePanel::mouseDrag (const juce::MouseEvent& e)
     {
+        if (noteDrag())
+        {
+            laneMouseDrag (e);
+            return;
+        }
         const float x = e.position.x;
         switch (drag)
         {
@@ -1000,6 +1110,11 @@ namespace chordzimmer::ui
 
     void TimelinePanel::mouseUp (const juce::MouseEvent& e)
     {
+        if (noteDrag())
+        {
+            laneMouseUp (e);
+            return;
+        }
         endPreview();
         const float x = e.position.x;
         const Drag was = drag;
@@ -1046,6 +1161,15 @@ namespace chordzimmer::ui
 
     void TimelinePanel::mouseMove (const juce::MouseEvent& e)
     {
+        if (laneArea().toFloat().contains (e.position))
+        {
+            const int n = noteAt (e.position);
+            const bool edge = n >= 0 && e.position.x >= noteBounds (model.melody[(size_t) n]).getRight() - 4.0f;
+            setMouseCursor (edge ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
+            setTooltip (laneTooltip (e.position));
+            hovered = {};
+            return;
+        }
         const auto hit = hitAt (e.position);
         if (hit == hovered)
             return;
@@ -1091,6 +1215,18 @@ namespace chordzimmer::ui
 
     void TimelinePanel::mouseDoubleClick (const juce::MouseEvent& e)
     {
+        if (laneArea().toFloat().contains (e.position))
+        {
+            // The first click of the two added a note on empty space; on a note, it goes.
+            const int n = noteAt (e.position);
+            if (n >= 0 && n == noteSelected && n != justAdded)
+            {
+                drag = Drag::None;
+                notePressed = -1;
+                deleteNote (n);
+            }
+            return;
+        }
         const auto hit = hitAt (e.position);
         if (hit.kind == TimelineHit::Kind::Section)
             startRenaming (hit.section);
@@ -1236,8 +1372,15 @@ namespace chordzimmer::ui
 
     void TimelinePanel::fileDragEnter (const juce::StringArray& files, int x, int y) { fileDragMove (files, x, y); }
 
-    void TimelinePanel::fileDragMove (const juce::StringArray&, int x, int)
+    void TimelinePanel::fileDragMove (const juce::StringArray&, int x, int y)
     {
+        laneDropping = laneArea().contains (x, y);
+        if (laneDropping)
+        {
+            dropping = false;
+            repaint();
+            return;
+        }
         dropping = true;
         dropAt = dropPoint (layout(), (double) x);
         repaint();
@@ -1246,16 +1389,26 @@ namespace chordzimmer::ui
     void TimelinePanel::fileDragExit (const juce::StringArray&)
     {
         dropping = false;
+        laneDropping = false;
         repaint();
     }
 
-    void TimelinePanel::filesDropped (const juce::StringArray& files, int x, int)
+    void TimelinePanel::filesDropped (const juce::StringArray& files, int x, int y)
     {
         dropping = false;
+        const bool onLane = laneArea().contains (x, y);
+        laneDropping = false;
         for (const auto& f : files)
             if (isMidiFile (f))
             {
-                importFile (juce::File (f), (float) x);
+                if (onLane)
+                {
+                    // From the bar it lands on.
+                    const int bar = ticksPerBeat * beatsPerBar;
+                    importGhosts (juce::File (f), (int) std::floor (laneTickAt ((float) x) / bar) * bar);
+                }
+                else
+                    importFile (juce::File (f), (float) x);
                 break;
             }
         repaint();
@@ -1352,5 +1505,433 @@ namespace chordzimmer::ui
         if (chordFromDragDescription (d.description, c))
             dropChordAt (c, (float) d.localPosition.x);
         repaint();
+    }
+
+    //==========================================================================
+    // The melody lane (1.7).
+
+    namespace
+    {
+        // MIDI 60 is C3 (as in Live).
+        juce::String pitchName (int pitch)
+        {
+            static const char* const names[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+            return juce::String (names[pitch % 12]) + juce::String (pitch / 12 - 2);
+        }
+
+        juce::Colour roleColour (GuideRole r)
+        {
+            switch (r)
+            {
+                case GuideRole::Root:      return night::accent;
+                case GuideRole::ChordTone: return night::majorFrom;
+                case GuideRole::Extension: return night::minorFrom;
+                case GuideRole::InKey:     return juce::Colour (0xffaab3cf);
+                case GuideRole::None:      return night::danger;
+            }
+            return colours::dim;
+        }
+
+        const char* roleText (GuideRole r)
+        {
+            switch (r)
+            {
+                case GuideRole::Root:      return "the root of";
+                case GuideRole::ChordTone: return "a chord tone of";
+                case GuideRole::Extension: return "an extension of";
+                case GuideRole::InKey:     return "in the key, outside";
+                case GuideRole::None:      return "out of the key, over";
+            }
+            return "";
+        }
+    }
+
+    void TimelinePanel::setMelodyShown (bool on)
+    {
+        melodyButton.setToggleState (on, juce::dontSendNotification);
+        if (on == melodyOn)
+            return;
+        melodyOn = on;
+        melodyHandle.setVisible (on);
+        if (! on)
+            noteSelected = -1;
+        resized();
+        repaint();
+    }
+
+    juce::Rectangle<int> TimelinePanel::laneArea() const
+    {
+        if (! melodyOn)
+            return {};
+        return getLocalBounds().reduced (padding).withTrimmedBottom (scrollHeight + 2).removeFromBottom (laneHeight);
+    }
+
+    void TimelinePanel::fitLane()
+    {
+        int lo = 128, hi = -1;
+        for (const auto* notes : { &model.melody, &model.ghosts })
+            for (const auto& n : *notes)
+            {
+                lo = juce::jmin (lo, (int) n.pitch);
+                hi = juce::jmax (hi, (int) n.pitch);
+            }
+        if (hi < 0)
+        {
+            lo = 67;                      // G3 … A4 around C4 (MIDI 72)
+            hi = 81;
+        }
+        else
+        {
+            lo -= 1;
+            hi += 1;
+            while (hi - lo + 1 < minLaneSpan)
+            {
+                --lo;
+                if (hi - lo + 1 < minLaneSpan)
+                    ++hi;
+            }
+        }
+        if (lo < 0) { hi -= lo; lo = 0; }
+        if (hi > 127) { lo -= hi - 127; hi = 127; }
+        laneLow = juce::jmax (0, lo);
+        laneHigh = juce::jmin (127, hi);
+    }
+
+    float TimelinePanel::yOfPitch (int pitch) const
+    {
+        const auto lane = laneArea().toFloat();
+        const float row = lane.getHeight() / (float) (laneHigh - laneLow + 1);
+        return lane.getBottom() - ((float) (pitch - laneLow) + 0.5f) * row;
+    }
+
+    int TimelinePanel::pitchAtY (float y) const
+    {
+        const auto lane = laneArea().toFloat();
+        const float row = lane.getHeight() / (float) (laneHigh - laneLow + 1);
+        return juce::jlimit (minMelodyPitch, maxMelodyPitch, laneLow + (int) std::floor ((lane.getBottom() - y) / row));
+    }
+
+    double TimelinePanel::laneTickAt (float x) const { return juce::jmax (0.0, layout().tickOfX (x)); }
+
+    float TimelinePanel::laneX (long long tick) const
+    {
+        const auto l = layout();
+        return (float) (l.sections.empty() ? l.geometry.origin + (double) tick * l.geometry.pixelsPerTick() : l.xOfTick (tick));
+    }
+
+    juce::Rectangle<float> TimelinePanel::noteBounds (const MelodyNote& n) const
+    {
+        const auto l = layout();
+        const auto x = [&] (long long t, bool atEnd)
+        {
+            return (float) (l.sections.empty() ? l.geometry.origin + (double) t * l.geometry.pixelsPerTick() : l.xOfTick (t, atEnd));
+        };
+        const auto lane = laneArea().toFloat();
+        const float row = lane.getHeight() / (float) (laneHigh - laneLow + 1);
+        const float h = juce::jmax (4.0f, row - 0.5f);
+        const float x0 = x (n.start, false), x1 = juce::jmax (x0 + 2.0f, x (n.end(), true));
+        return { x0, yOfPitch (n.pitch) - h * 0.5f, x1 - x0, h };
+    }
+
+    int TimelinePanel::noteAt (juce::Point<float> p) const
+    {
+        if (! laneArea().toFloat().contains (p))
+            return -1;
+        const auto& notes = shown().melody;
+        for (int i = (int) notes.size() - 1; i >= 0; --i)
+            if (noteBounds (notes[(size_t) i]).expanded (0.0f, 1.5f).contains (p))
+                return i;
+        return -1;
+    }
+
+    void TimelinePanel::selectNote (int index)
+    {
+        noteSelected = index >= 0 && index < (int) model.melody.size() ? index : -1;
+        repaint();
+    }
+
+    int TimelinePanel::noteSnapUnit() const noexcept { return snapUnitTicks (snap, beatsPerBar); }
+
+    int TimelinePanel::addNoteAt (juce::Point<float> p)
+    {
+        if (! laneArea().toFloat().contains (p) || noteAt (p) >= 0)
+            return -1;
+        const int unit = noteSnapUnit();
+        MelodyNote n;
+        n.start = (int) std::floor (laneTickAt (p.x) / unit) * unit;
+        n.ticks = snap == Snap::Off ? ticksPerBeat / 4 : unit;
+        n.pitch = (uint8_t) pitchAtY (p.y);
+        int index = -1;
+        edit ("Add note", [&] (ChordProgression& q, Selection&) { index = addMelodyNote (q, n); return index >= 0; });
+        selectNote (index);
+        return index;
+    }
+
+    bool TimelinePanel::deleteNote (int index)
+    {
+        const bool did = edit ("Delete note", [&] (ChordProgression& q, Selection&) { return removeMelodyNote (q, index); });
+        if (did)
+            selectNote (-1);
+        return did;
+    }
+
+    bool TimelinePanel::keepGhostNotes()
+    {
+        return edit ("Keep ghost notes", [] (ChordProgression& q, Selection&) { return keepGhosts (q); });
+    }
+
+    bool TimelinePanel::clearGhostNotes()
+    {
+        return edit ("Clear ghost notes", [] (ChordProgression& q, Selection&) { return clearGhosts (q); });
+    }
+
+    bool TimelinePanel::clearMelody()
+    {
+        const bool did = edit ("Clear melody", [] (ChordProgression& q, Selection&) { return chordzimmer::clearMelody (q); });
+        if (did)
+            selectNote (-1);
+        return did;
+    }
+
+    bool TimelinePanel::importGhosts (const juce::File& file, int atTick)
+    {
+        const auto say = [this] (const juce::String& text) { if (onImport) onImport (text); };
+        juce::MemoryBlock data;
+        MidiSong song;
+        std::string error;
+        if (! file.loadFileAsData (data))
+        {
+            say ("Couldn't read " + file.getFileName() + ".");
+            return false;
+        }
+        if (! readMidiFile ((const uint8_t*) data.getData(), data.getSize(), song, error))
+        {
+            say (file.getFileName() + ": " + juce::String (error) + ".");
+            return false;
+        }
+        const auto ghosts = ghostsFromSong (song, juce::jmax (0, atTick));
+        if (ghosts.notes.empty())
+        {
+            say (file.getFileName() + (ghosts.drumNotes > 0 ? " is all drums: no ghost notes." : " has no notes: no ghost notes."));
+            return false;
+        }
+        const auto notes = ghosts.notes;
+        edit ("Ghost notes", [&] (ChordProgression& q, Selection&) { return setGhosts (q, notes); });
+        say (file.getFileName() + ": " + juce::String ((int) notes.size()) + " ghost notes in the melody lane"
+             + (ghosts.dropped > 0 ? ", " + juce::String (ghosts.dropped) + " left out" : juce::String())
+             + (ghosts.drumNotes > 0 ? "; the drums left out" : "")
+             + ". Draw over them, or right-click: Keep ghost notes as melody.");
+        return true;
+    }
+
+    void TimelinePanel::chooseGhosts()
+    {
+        if (! chooseFile)
+            return;
+        juce::Component::SafePointer<TimelinePanel> self (this);
+        chooseFile ([self] (const juce::File& f) { if (self != nullptr) self->importGhosts (f, 0); });
+    }
+
+    juce::String TimelinePanel::laneTooltip (juce::Point<float> p) const
+    {
+        const int i = noteAt (p);
+        if (i >= 0)
+        {
+            const auto& n = model.melody[(size_t) i];
+            const auto* c = model.chord (model.chordAt (n.start));
+            juce::String tip = pitchName (n.pitch) + ", " + lengthText (n.ticks, beatsPerBar) + ": ";
+            if (c != nullptr)
+                tip << roleText (melodyRole (model, n, homeKey, homeScale)) << " " << juce::String::fromUTF8 (labelFor (*c).name.c_str());
+            else
+                tip << (melodyRole (model, n, homeKey, homeScale) == GuideRole::None ? "out of the key" : "in the key") << ", past the chords";
+            return tip + ". Drag to move it, its right edge to resize; double-click to delete.";
+        }
+        for (const auto& g : model.ghosts)
+            if (noteBounds (g).contains (p))
+                return "Ghost note " + pitchName (g.pitch) + ": draw over it, or right-click: Keep ghost notes as melody.";
+        return juce::String::fromUTF8 ("Melody lane: click to add a note (the snap\xe2\x80\x99s length), drag to draw it longer. Right-click for ghost notes from a MIDI file.");
+    }
+
+    bool TimelinePanel::laneMouseDown (const juce::MouseEvent& e)
+    {
+        if (! laneArea().toFloat().contains (e.position))
+            return false;
+        const int i = noteAt (e.position);
+        if (e.mods.isPopupMenu())
+        {
+            selectNote (i);
+            showLaneMenu (i);
+            return true;
+        }
+        pressAt = e.position;
+        dragPreview = model;
+        if (i >= 0)
+        {
+            selectNote (i);
+            notePressed = i;
+            noteAtPress = noteNow = model.melody[(size_t) i];
+            drag = e.position.x >= noteBounds (noteAtPress).getRight() - 4.0f ? Drag::NoteResize : Drag::NoteMove;
+            return true;
+        }
+        // Empty space: a new note, drawn longer by dragging.
+        const int unit = noteSnapUnit();
+        MelodyNote n;
+        n.start = (int) std::floor (laneTickAt (e.position.x) / unit) * unit;
+        n.ticks = snap == Snap::Off ? ticksPerBeat / 4 : unit;
+        n.pitch = (uint8_t) pitchAtY (e.position.y);
+        notePressed = addMelodyNote (dragPreview, n);
+        if (notePressed < 0)
+        {
+            if (onImport)
+                onImport ("The melody lane is full (" + juce::String (maxMelodyNotes) + " notes).");
+            return true;
+        }
+        noteAtPress = noteNow = n;
+        noteSelected = -1;
+        drag = Drag::NoteDraw;
+        repaint();
+        return true;
+    }
+
+    void TimelinePanel::laneMouseDrag (const juce::MouseEvent& e)
+    {
+        const int unit = noteSnapUnit();
+        const double tick = laneTickAt (e.position.x);
+        auto n = noteAtPress;
+        if (drag == Drag::NoteDraw || drag == Drag::NoteResize)
+        {
+            const double length = tick - n.start;
+            n.ticks = juce::jlimit (1, maxChordTicks, (int) juce::jmax ((double) (drag == Drag::NoteDraw ? noteAtPress.ticks : unit), std::round (length / unit) * unit));
+        }
+        else
+        {
+            if (e.getDistanceFromDragStart() < 3)
+                return;
+            const double dt = tick - laneTickAt (pressAt.x);
+            n.start = juce::jmax (0, noteAtPress.start + (int) std::round (dt / unit) * unit);
+            n.pitch = (uint8_t) juce::jlimit (minMelodyPitch, maxMelodyPitch, (int) noteAtPress.pitch + pitchAtY (e.position.y) - pitchAtY (pressAt.y));
+        }
+        if (n == noteNow)
+            return;
+        noteNow = n;
+        dragPreview = model;
+        if (drag == Drag::NoteDraw)
+            addMelodyNote (dragPreview, n);
+        else
+        {
+            dragPreview.melody.erase (dragPreview.melody.begin() + notePressed);
+            addMelodyNote (dragPreview, n);
+        }
+        repaint();
+    }
+
+    void TimelinePanel::laneMouseUp (const juce::MouseEvent&)
+    {
+        const Drag was = drag;
+        drag = Drag::None;
+        const auto n = noteNow;
+        const int held = notePressed;
+        notePressed = -1;
+        int index = -1;
+        justAdded = -1;
+        if (was == Drag::NoteDraw)
+        {
+            edit ("Add note", [&] (ChordProgression& q, Selection&) { index = addMelodyNote (q, n); return index >= 0; });
+            justAdded = index;
+        }
+        else if (! (n == noteAtPress))
+            edit (was == Drag::NoteMove ? "Move note" : "Resize note", [&] (ChordProgression& q, Selection&)
+            {
+                if (held < 0 || held >= (int) q.melody.size())
+                    return false;
+                q.melody.erase (q.melody.begin() + held);
+                index = addMelodyNote (q, n);
+                return index >= 0;
+            });
+        else
+            index = held;
+        selectNote (index);
+        repaint();
+    }
+
+    void TimelinePanel::showLaneMenu (int note)
+    {
+        juce::Component::SafePointer<TimelinePanel> self (this);
+        juce::PopupMenu menu;
+        if (note >= 0)
+        {
+            menu.addItem ("Delete note", [self, note] { if (self) self->deleteNote (note); });
+            menu.addSeparator();
+        }
+        menu.addItem (juce::String::fromUTF8 ("Ghost notes from MIDI\xe2\x80\xa6"), [self] { if (self) self->chooseGhosts(); });
+        menu.addItem ("Keep ghost notes as melody", ! model.ghosts.empty(), false, [self] { if (self) self->keepGhostNotes(); });
+        menu.addItem ("Clear ghost notes", ! model.ghosts.empty(), false, [self] { if (self) self->clearGhostNotes(); });
+        menu.addSeparator();
+        menu.addItem ("Clear melody", ! model.melody.empty(), false, [self] { if (self) self->clearMelody(); });
+        menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+    }
+
+    void TimelinePanel::paintLane (juce::Graphics& g, const TimelineLayout& l)
+    {
+        const auto lane = laneArea().toFloat();
+        const auto& prog = shown();
+        g.setColour (night::bgTop.withAlpha (0.55f));
+        g.fillRoundedRectangle (lane, 5.0f);
+        g.setColour (laneDropping ? night::accent : colours::outline.withAlpha (0.7f));
+        g.drawRoundedRectangle (lane.reduced (0.5f), 5.0f, laneDropping ? 1.5f : 1.0f);
+
+        juce::Graphics::ScopedSaveState clip (g);
+        g.reduceClipRegion (lane.toNearestInt());
+
+        // The chord lines (each chord's start), faint, so the notes line up with the harmony.
+        g.setColour (colours::outline.withAlpha (0.55f));
+        for (const auto& row : l.chords)
+            for (const auto& span : row)
+                g.fillRect ((float) span.x0, lane.getY(), 1.0f, lane.getHeight());
+
+        // The C rows, labelled at the left.
+        g.setFont (font (8.5f));
+        for (int p = laneLow; p <= laneHigh; ++p)
+            if (p % 12 == 0)
+            {
+                const float y = yOfPitch (p);
+                g.setColour (colours::outline.withAlpha (0.35f));
+                g.fillRect (lane.getX(), y, lane.getWidth(), 1.0f);
+                g.setColour (colours::faint);
+                g.drawText (pitchName (p), juce::Rectangle<float> (lane.getX() + 3.0f, y - 10.0f, 30.0f, 10.0f), juce::Justification::bottomLeft);
+            }
+
+        const int end = prog.totalTicks();
+        for (const auto& n : prog.ghosts)
+        {
+            const auto r = noteBounds (n);
+            g.setColour (colours::text.withAlpha (0.08f));
+            g.fillRoundedRectangle (r, 1.5f);
+            g.setColour (colours::text.withAlpha (0.32f));
+            g.drawRoundedRectangle (r.reduced (0.5f), 1.5f, 1.0f);
+        }
+        for (int i = 0; i < (int) prog.melody.size(); ++i)
+        {
+            const auto& n = prog.melody[(size_t) i];
+            const auto r = noteBounds (n);
+            const bool past = n.start >= end;
+            const auto c = roleColour (melodyRole (prog, n, homeKey, homeScale)).withMultipliedAlpha (past ? 0.4f : 1.0f);
+            g.setColour (c.withAlpha (past ? 0.3f : 0.85f));
+            g.fillRoundedRectangle (r, 1.5f);
+            const bool held = noteDrag() ? n == noteNow : i == noteSelected;
+            if (held)
+            {
+                g.setColour (colours::text);
+                g.drawRoundedRectangle (r.expanded (1.0f), 2.0f, 1.5f);
+            }
+        }
+
+        if (prog.melody.empty() && prog.ghosts.empty())
+        {
+            g.setColour (colours::faint);
+            g.setFont (font (11.5f));
+            g.drawFittedText (juce::String::fromUTF8 ("Melody: click to add a note, drag to draw it longer. Right-click for ghost notes from a MIDI file."),
+                              lane.toNearestInt().reduced (40, 0), juce::Justification::centred, 1);
+        }
     }
 }

@@ -372,6 +372,8 @@ static void testSnapshots (const juce::File& fixtures, const juce::File& out, bo
             juce::StringArray found, unreachable;
             editor->getPalette().showRelations (true);   // (Next ▸ shows only then)
             editor->getPalette().setTwoKeys (true, secondScaleAuto);   // (and the second key's label)
+            editor->getTimeline().setMelodyShown (true);               // (the melody lane and Drag melody)
+            editor->resized();
             for (const int popover : { 0, 1, 2 })   // none, Performance, Match
             {
                 editor->showPerformance (popover == 1);
@@ -394,6 +396,7 @@ static void testSnapshots (const juce::File& fixtures, const juce::File& out, bo
         editor->showMatch (false);
         editor->getPalette().showRelations (false);
         editor->getPalette().setTwoKeys (false, secondScaleAuto);
+        editor->getTimeline().setMelodyShown (false);
         editor->setSize (ChordZimmerEditor::defaultWidth, ChordZimmerEditor::defaultHeight);
         editor->showKeyboard (true);
         editor->refreshNow();
@@ -1852,6 +1855,108 @@ static void testTwoKeys (const juce::File& fixtures, const juce::File& out, bool
     closeEditor (*p, editor);
 }
 
+static void testMelody (const juce::File& fixtures, const juce::File& out, bool update)
+{
+    std::cout << "== the melody lane ==\n";
+    auto p = std::make_unique<ChordZimmerProcessor>();
+    p->prepareToPlay (48000.0, 512);
+    block (*p);
+    p->setProgression (song());
+    auto editor = openEditor (*p);
+    editor->setSize (ChordZimmerEditor::defaultWidth, ChordZimmerEditor::defaultHeight);
+    editor->showKeyboard (true);
+    editor->refreshNow();
+    auto& tl = editor->getTimeline();
+    const int chordRow = tl.chordArea().getHeight();
+    check (! tl.melodyShown() && tl.laneArea().isEmpty() && ! tl.melodyHandle.isVisible() && tl.getHeight() == ui::TimelinePanel::preferredHeight(),
+           "off at first: no lane, no Drag melody");
+
+    const int rows = editor->getPalette().visibleRows();
+    tl.melodyButton.setToggleState (true, juce::dontSendNotification);
+    tl.melodyButton.onClick();
+    editor->refreshNow();
+    const int lane = ui::TimelinePanel::preferredHeight (true) - ui::TimelinePanel::preferredHeight();
+    check (editor->getHeight() == ChordZimmerEditor::defaultHeight + lane && editor->getPalette().visibleRows() == rows,
+           "the window grows by the lane, so the palette keeps its " + juce::String (rows) + " rows");
+    check (tl.melodyShown() && tl.getHeight() == ui::TimelinePanel::preferredHeight (true) && tl.chordArea().getHeight() == chordRow
+               && tl.laneArea().getY() > tl.chordArea().getBottom() && tl.melodyHandle.isVisible() && (bool) p->uiState.getProperty ("melody", false),
+           "Melody: the lane under the chords (the chord row as tall as before), Drag melody beside the button; saved");
+
+    // A click on empty space: a note of the snap's length (an eighth), at the pitch clicked.
+    const auto at = [&] (int tick, int pitch) { return juce::Point<float> (tl.laneX (tick) + 2.0f, tl.yOfPitch (pitch)); };
+    click (tl, at (0, 72));
+    const auto m = [&] { return p->getProgression().melody; };   // a copy (getProgression returns one)
+    check (m().size() == 1 && m()[0] == MelodyNote { 0, 48, 72, 100 } && p->undoState().undoLabel == "Add note" && tl.selectedNote() == 0,
+           "a click: C4 for an eighth at the start; one undo step (Add note); selected");
+    check (tl.laneTooltip (tl.noteBounds (m()[0]).getCentre()).startsWith ("C4, 0.5 beats: the root of C"),
+           "it says what it is over the chord above (" + tl.laneTooltip (tl.noteBounds (m()[0]).getCentre()).upToFirstOccurrenceOf (".", false, false) + ")");
+
+    // Drawn longer: pressed on a beat and dragged a beat and a half.
+    dragMouse (tl, at (96, 76), { tl.laneX (240) + 1.0f, tl.yOfPitch (76) });
+    check (m().size() == 2 && m()[1] == MelodyNote { 96, 144, 76, 100 }, "drawn: E4 from beat 2, a beat and a half (to the eighth nearest the mouse)");
+
+    // Moved a beat later and two semitones up; then its right edge dragged to make it a beat.
+    const auto e4 = tl.noteBounds (m()[1]);
+    dragMouse (tl, e4.getCentre(), e4.getCentre() + juce::Point<float> ((float) (tl.laneX (192) - tl.laneX (96)), tl.yOfPitch (78) - tl.yOfPitch (76)));
+    check (m().size() == 2 && m()[1] == MelodyNote { 192, 144, 78, 100 } && p->undoState().undoLabel == "Move note", "moved: F#4 from beat 3");
+    const auto f4 = tl.noteBounds (m()[1]);
+    dragMouse (tl, { f4.getRight() - 1.5f, f4.getCentreY() }, { tl.laneX (288) + 1.0f, f4.getCentreY() });
+    check (m()[1] == MelodyNote { 192, 96, 78, 100 } && p->undoState().undoLabel == "Resize note", "resized: a beat");
+    editor->refreshNow();
+    check (tl.melodyHandle.getLabel() == "Drag melody: 2 notes", "Drag melody counts them (" + tl.melodyHandle.getLabel() + ")");
+
+    // The drag-out: a clip of its own.
+    juce::String error;
+    const auto file = p->writeMelodyExport (error);
+    juce::MemoryBlock bytes;
+    MidiSong song2;
+    std::string why;
+    check (file.loadFileAsData (bytes) && readMidiFile ((const uint8_t*) bytes.getData(), bytes.getSize(), song2, why) && song2.notes.size() == 2
+               && song2.notes[1].pitch == 78 && song2.notes[1].start == 1920 && song2.notes[1].end == 2880,
+           "Drag melody writes the notes as a .mid (F#4 at beat 3, a beat)");
+
+    // Delete while selected; undo brings it back.
+    tl.selectNote (1);
+    check (tl.deleteSelection() && m().size() == 1 && p->undoProgression() && m().size() == 2, "Delete: the selected note goes; undo: back");
+
+    // Ghost notes from a file, from its start; the drums left out. Kept: they become the melody.
+    MidiSong tune;
+    tune.ppq = 960;
+    tune.notes = { { 0, 960, 79, 90, 0, 0 }, { 960, 1920, 81, 90, 0, 0 }, { 1920, 3840, 84, 90, 0, 0 }, { 0, 120, 36, 100, 9, 0 } };
+    const auto ghostFile = out.getChildFile ("ghost-tune.mid");
+    const auto tuneBytes = writeMidiFile (tune);
+    ghostFile.replaceWithData (tuneBytes.data(), tuneBytes.size());
+    juce::String said;
+    tl.onImport = [&] (const juce::String& s) { said = s; };
+    check (tl.importGhosts (ghostFile, 0) && p->getProgression().ghosts.size() == 3 && m().size() == 2 && tl.highPitch() >= 84 && tl.lowPitch() <= 72
+               && said.startsWith ("ghost-tune.mid: 3 ghost notes in the melody lane; the drums left out"),
+           "Ghost notes: G4 A4 C5 behind the melody, the range fitted to them (" + said.upToFirstOccurrenceOf (".", false, false) + ")");
+    editor->refreshNow();
+    tl.selectNote (-1);
+    snapshot (*editor, "editor-melody", fixtures, out, update);
+
+    // Saved with the plug-in (czp2), and read back.
+    juce::MemoryBlock state;
+    p->getStateInformation (state);
+    auto restored = std::make_unique<ChordZimmerProcessor>();
+    restored->setStateInformation (state.getData(), (int) state.getSize());
+    check (restored->getProgression() == p->getProgression() && restored->getProgression().ghosts.size() == 3, "saved and restored: the melody and the ghost notes");
+
+    check (tl.keepGhostNotes() && p->getProgression().ghosts.empty() && m().size() == 5, "Keep ghost notes as melody: five notes, no ghosts");
+    check (tl.clearMelody() && m().empty() && p->undoProgression() && m().size() == 5, "Clear melody; undo");
+
+    closeEditor (*p, editor);
+    editor = openEditor (*p);
+    check (editor->getTimeline().melodyShown() && editor->getTimeline().getHeight() == ui::TimelinePanel::preferredHeight (true), "reopened: the lane again");
+    editor->getTimeline().melodyButton.setToggleState (false, juce::dontSendNotification);
+    editor->getTimeline().melodyButton.onClick();
+    check (! editor->getTimeline().melodyShown() && editor->getTimeline().getHeight() == ui::TimelinePanel::preferredHeight()
+               && editor->getHeight() == ChordZimmerEditor::defaultHeight
+               && ! (bool) p->uiState.getProperty ("melody", true) && p->getProgression().melody.size() == 5,
+           "off: the lane hidden (the melody kept); saved");
+    closeEditor (*p, editor);
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
@@ -1886,6 +1991,7 @@ int main (int argc, char** argv)
     testNextSlot (fixtures, out, update);
     testGuide (fixtures, out, update);
     testTwoKeys (fixtures, out, update);
+    testMelody (fixtures, out, update);
 
     std::cout << (failures == 0 ? "\nsnapshot: all passed\n" : "\n*** snapshot: " + std::to_string (failures) + " failure(s)\n");
     return failures == 0 ? 0 : 1;

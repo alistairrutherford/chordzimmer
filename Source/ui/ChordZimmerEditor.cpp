@@ -8,7 +8,7 @@ namespace chordzimmer
         const juce::Identifier keyboardId ("keyboard"), widthId ("width"), heightId ("height"),
                                paletteFifthsId ("paletteFifths"), paletteScaleId ("paletteScale"), snapId ("snap"), zoomId ("zoom"),
                                followId ("follow"), lensId ("relationsLens"), guideId ("guide"),
-                               twoKeysId ("twoKeys"), secondScaleId ("secondScale");
+                               twoKeysId ("twoKeys"), secondScaleId ("secondScale"), melodyId ("melody");
     }
 
     ChordZimmerEditor::ChordZimmerEditor (ChordZimmerProcessor& p)
@@ -65,6 +65,20 @@ namespace chordzimmer
         {
             processor.uiState.setProperty (twoKeysId, on, nullptr);
             processor.uiState.setProperty (secondScaleId, c, nullptr);
+        };
+
+        // The melody lane (1.7): saved with the plug-in, hidden at first.
+        timeline.setMelodyShown ((bool) ui.getProperty (melodyId, false));
+        timeline.onMelodyShown = [this] (bool on)
+        {
+            // The window grows by the lane (as far as it can), so the palette keeps its rows.
+            processor.uiState.setProperty (melodyId, on, nullptr);
+            const int lane = ui::TimelinePanel::preferredHeight (true) - ui::TimelinePanel::preferredHeight();
+            const int height = juce::jlimit (minHeight, maxHeight, getHeight() + (on ? lane : -lane));
+            if (height != getHeight())
+                setSize (getWidth(), height);
+            else
+                resized();
         };
 
         // The guide keyboard (1.5): saved with the plug-in, off at first.
@@ -233,7 +247,7 @@ namespace chordzimmer
         r.reduce (14, 8);
         transport.setBounds (r.removeFromTop (34));
         r.removeFromTop (6);
-        timeline.setBounds (r.removeFromTop (ui::TimelinePanel::preferredHeight()));
+        timeline.setBounds (r.removeFromTop (ui::TimelinePanel::preferredHeight (timeline.melodyShown())));
         r.removeFromTop (10);
         navigator.setBounds (r.removeFromBottom (44));
         r.removeFromBottom (10);
@@ -313,6 +327,8 @@ namespace chordzimmer
                 key = performance.infoKeyAt (performance.getLocalPoint (this, p));
             else if (c == &match)
                 key = match.infoKeyAt (match.getLocalPoint (this, p));
+            else if (c == &timeline && timeline.laneArea().contains (timeline.getLocalPoint (this, p)))
+                key = "display.melody";   // the melody lane (1.7)
             else
                 key = c->getComponentID();
             if (ui::InfoView::has (key))
@@ -336,7 +352,8 @@ namespace chordzimmer
         // Heard, Export, a palette cell and a timeline block say what they hold now (what was
         // heard, the bars; the chord's notes; its length), when they have something to say.
         juce::String live;
-        if (key == params::analyse || key == "ui.export" || key == "ui.dragSelection" || key == "display.palette" || key == "display.timeline")
+        if (key == params::analyse || key == "ui.export" || key == "ui.dragSelection" || key == "display.palette" || key == "display.timeline"
+            || key == "display.melody")
             if (auto* tip = dynamic_cast<juce::TooltipClient*> (c))
                 live = tip->getTooltip();
         info.showKey (key, live);

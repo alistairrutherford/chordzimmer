@@ -7,7 +7,7 @@ key; **borrowing** around the circle of fifths and from parallel modes; a sectio
 MIDI clips. It makes no sound itself: it sends MIDI to an instrument on another track.
 It's a fork of [ChordMonkey](../chordmonkey). The plan and its status are in [PLAN.md](PLAN.md).
 
-**Version 1.6.0** (2026-12-12: the two-key palette; 1.5.0 added the guide keyboard; 1.4.0 added Relations lenses; 1.3.0 added the next slot; 1.2.1 made the playing chord stand out; 1.2.0 added Follow; 1.1.0 tuned the MIDI import on real files; 1.0.0 finished PLAN.md's phases). What changed:
+**Version 1.7.0** (2026-12-12: the melody lane; 1.6.0 added the two-key palette; 1.5.0 added the guide keyboard; 1.4.0 added Relations lenses; 1.3.0 added the next slot; 1.2.1 made the playing chord stand out; 1.2.0 added Follow; 1.1.0 tuned the MIDI import on real files; 1.0.0 finished PLAN.md's phases). What changed:
 [CHANGELOG.md](CHANGELOG.md).
 
 ![The ChordZimmer editor in the Night Studio theme](docs/editor.png)
@@ -53,6 +53,13 @@ It's a fork of [ChordMonkey](../chordmonkey). The plan and its status are in [PL
   chord playing, else the one last clicked or selected: amber the root, teal the 3rd and 5th,
   violet the other chord notes, a dot the rest of the home key. Unmarked keys are out of key, so
   a bassline or a melody over the chord is easy to find.
+- **Melody** (the timeline's title row): a melody lane under the chords, on the same time
+  scale. Click to add a note (the snap's length), drag to draw it longer, drag a note to move it
+  or its right edge to resize it, double-click to delete. Each note is coloured by its role over
+  the chord above it, as the guide colours keys: amber the root, teal a chord tone, violet an
+  extension, grey in key, rose out of key. It plays with the timeline on MIDI channel 2. Right-
+  click for **ghost notes** from a `.mid` (a tune to trace, drawn faint; *Keep ghost notes as
+  melody* turns them into notes), and **Drag melody** carries the notes out as a clip of their own.
 - **Drag MIDI** (the timeline's title row): the selection, or everything, as a MIDI clip with the
   section names as markers. And the other way: **Import MIDI…** (beside it) opens a `.mid` and puts
   its chords in at the insertion marker (its markers become sections; drum parts are left out, on

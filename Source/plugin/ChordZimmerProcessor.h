@@ -194,6 +194,8 @@ namespace chordzimmer
         // `error`) for an empty progression. (ChordMonkey's pattern drag-out went with the
         // workspace panel in Phase 4.)
         juce::File writeSelectionExport (const Selection&, bool chordsOnly, juce::String& error);
+        // The melody lane's notes as a clip (1.7, Melody.h's renderMelody): Drag melody.
+        juce::File writeMelodyExport (juce::String& error);
 
         // While the Test pattern is on, each finished take is also written here (for checks in
         // Live through the bridge).

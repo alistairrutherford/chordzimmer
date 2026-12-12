@@ -35,6 +35,10 @@
 //
 // Like PatternPlayer, a Sync segment that ends at a host loop wrap stops short of the loop end
 // in musical time: a chord line there belongs after the wrap.
+//
+// The melody lane (1.7): the Timeline also carries the melody's notes, and the player records the
+// stretches of timeline each segment played (playedSpan: from which sample, which beats), cut at
+// every chord line and wrap, so MelodyPlayer.h plays the notes in them with the same clock.
 #pragma once
 
 #include "../model/Progression.h"
@@ -71,12 +75,27 @@ namespace chordzimmer
         double endBeats() const noexcept { return (start + ticks) / (double) ticksPerBeat; }
     };
 
+    struct TimelineNote
+    {
+        int32_t start = 0, ticks = 0;     // a melody note (1.7), Progression.h's ticks
+        uint8_t pitch = 0, velocity = 0;
+
+        double startBeats() const noexcept { return start / (double) ticksPerBeat; }
+        double endBeats() const noexcept { return (start + ticks) / (double) ticksPerBeat; }
+        bool operator== (const TimelineNote& o) const noexcept
+        {
+            return start == o.start && ticks == o.ticks && pitch == o.pitch && velocity == o.velocity;
+        }
+    };
+
     struct Timeline
     {
         static constexpr double eps = 1.0e-7;   // beats: a hair before a line counts as on it
 
         std::array<TimelineChord, maxProgressionChords> chords {};
         int count = 0;
+        std::array<TimelineNote, maxMelodyNotes> melody {};   // by start, then pitch
+        int melodyCount = 0;
         int32_t total = 0;                // ticks
         int32_t loopStart = 0, loopEnd = 0;   // the loop region [start, end), ticks
 
@@ -124,8 +143,11 @@ namespace chordzimmer
 
         bool operator== (const Timeline& o) const noexcept
         {
-            if (count != o.count || total != o.total || loopStart != o.loopStart || loopEnd != o.loopEnd)
+            if (count != o.count || total != o.total || loopStart != o.loopStart || loopEnd != o.loopEnd || melodyCount != o.melodyCount)
                 return false;
+            for (int i = 0; i < melodyCount; ++i)
+                if (! (melody[(size_t) i] == o.melody[(size_t) i]))
+                    return false;
             for (int i = 0; i < count; ++i)
             {
                 const auto& a = chords[(size_t) i];
@@ -161,6 +183,12 @@ namespace chordzimmer
                 at += c.ticks;
             }
         t.total = at;
+        for (const auto& n : p.melody)
+        {
+            if (t.melodyCount == maxMelodyNotes)
+                break;
+            t.melody[(size_t) t.melodyCount++] = { n.start, n.ticks, n.pitch, n.velocity };
+        }
         const TickRange r = p.range (loop);
         t.loopStart = std::clamp (r.start, 0, t.total);
         t.loopEnd = std::clamp (r.end, t.loopStart, t.total);
@@ -225,10 +253,22 @@ namespace chordzimmer
         int startBar = 1;                 // Sync: the bar the timeline starts on (1 …)
     };
 
+    // A stretch of timeline a segment played (1.7): beats [from, to) from `sample` on.
+    struct PlayedSpan
+    {
+        int sample = 0;
+        double from = 0.0, to = 0.0;
+    };
+
     class ProgressionPlayer
     {
     public:
         static constexpr double eps = Timeline::eps;
+        static constexpr int maxPlayedSpans = 64;
+
+        // The stretches of timeline the last segment played, in order (none while not playing).
+        int numPlayedSpans() const noexcept { return numSpans; }
+        const PlayedSpan& playedSpan (int i) const noexcept { return spans[(size_t) i]; }
 
         // This segment's triggers, in sample order. For a segment of a block (Clock.h): `seg` its
         // index, `numSamples` its length, `offset` its first sample.
@@ -238,6 +278,7 @@ namespace chordzimmer
         {
             const ClockSegment& g = clock.segment (seg);
             spq = clock.samplesPerQuarter();
+            numSpans = 0;
             const bool preview = s.sync == SyncMode::Preview;
             const bool active = s.on && ! tl.empty() && (preview || clock.isPlaying());
 
@@ -303,6 +344,12 @@ namespace chordzimmer
         {
             int s = (int) std::llround (beatsFromStart * spq);
             return offset + (s < 0 ? 0 : (s >= numSamples ? (numSamples > 0 ? numSamples - 1 : 0) : s));
+        }
+
+        void addSpan (int sample, double from, double to) noexcept
+        {
+            if (numSpans < maxPlayedSpans && to > from + eps && from >= -eps)
+                spans[(size_t) numSpans++] = { sample, from < 0.0 ? 0.0 : from, to };
         }
 
         template <class Out>
@@ -387,15 +434,25 @@ namespace chordzimmer
                 emit (offset, want, out);
             restart = false;
 
+            // The timeline played from song position a to b (no line between): a span, where it
+            // plays at all.
+            const auto played = [&] (double a, double b)
+            {
+                const double p = map.at (a);
+                if (p >= 0.0)
+                    addSpan (sampleOf (a - u0, numSamples, offset), p, p + (b - a));
+            };
             double u = u0;
             for (int guard = 0; guard < 4096; ++guard)
             {
                 const double next = map.nextEvent (u);
                 if (next == HUGE_VAL || next >= uEnd - eps)
                     break;
+                played (u, next);
                 emit (sampleOf (next - u0, numSamples, offset), map.chordAt (next), out);
                 u = next;
             }
+            played (u, uEnd);
 
             lastEnd = uEnd;
             haveLastEnd = true;
@@ -449,9 +506,11 @@ namespace chordzimmer
                 const double d = line - previewPos;
                 if (line == HUGE_VAL || t + d >= span - eps)
                 {
+                    addSpan (sampleOf (t, numSamples, offset), previewPos, previewPos + (span - t));
                     previewPos += span - t;
                     break;
                 }
+                addSpan (sampleOf (t, numSamples, offset), previewPos, line);
                 t += d;
                 previewPos = line;
                 if (s.loop && previewPos >= tl.loopEndBeats() - eps)
@@ -478,5 +537,7 @@ namespace chordzimmer
         bool playedOn = false;            // Preview: Play stayed on since it last played
         bool rewindPending = false;
         double position = -1.0;
+        std::array<PlayedSpan, maxPlayedSpans> spans {};
+        int numSpans = 0;
     };
 }

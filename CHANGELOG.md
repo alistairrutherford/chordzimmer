@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.7.0 (2026-12-12): the melody lane
+
+- **Melody** (a button in the timeline's title row, saved with the plug-in, off at first) opens
+  a lane under the chord blocks, on the timeline's time scale; the window grows by the lane's
+  height so the palette keeps its rows. Click empty space for a note of the snap's length at the
+  pitch clicked, drag to draw it longer; drag a note to move it (on the snap grid, and in pitch),
+  its right edge to resize it; double-click or Delete removes it. Each edit is one undo step.
+  The pitch range fits the notes (15 semitones at least), with the Cs labelled.
+- Each note is coloured by its role over the chord beneath its start, in the guide keyboard's
+  colours: **amber** the root, **teal** a chord tone, **violet** an extension, **grey** in the
+  home key, **rose** out of it. Pointing at a note says so ("D4, 2 beats: in the key, outside Am").
+- The melody plays with the timeline on **MIDI channel 2**, past the chord effects, in Sync and
+  Preview, looped or once: a note starts on its tick, ends at its end or where playback wraps,
+  jumps or stops; a locate into a note leaves it silent until it comes round.
+- **Ghost notes**: the lane's right-click menu (*Ghost notes from MIDI…*) or a `.mid` dropped on
+  the lane (from the bar it lands on) brings a file's notes in faint, drums left out (as Import
+  MIDI finds them), to trace over; *Keep ghost notes as melody* turns them into notes, *Clear
+  ghost notes* and *Clear melody* empty them. Ghost notes don't play or export.
+- **Drag melody** (beside Melody): the melody as a MIDI clip of its own, from the timeline's start.
+- The melody and ghost notes are saved with the progression: its text is `czp2` with `M:` and
+  `G:` tokens when there are any, and stays `czp1` (readable by older builds) when there aren't.
+- `core/model/Melody.h` (the notes, their edits, `ghostsFromSong`, `melodyRole`, `renderMelody`),
+  `core/engine/MelodyPlayer.h` (playback from the spans of timeline the `ProgressionPlayer` now
+  records each segment), `TimelineLayout::tickOfX`; `test_melody` (the text, the edits, ghost
+  notes, roles, the drag-out, x and tick, and playback under the fake host at every block size).
+  The snapshot test's melody checks (drawing, moving, resizing, Delete and undo, ghost notes,
+  Drag melody, saved and restored) and an `editor-melody` reference; the Info View scan runs
+  with the lane shown; the other references redrawn for the new button.
+
 ## 1.6.0 (2026-12-12): the two-key palette
 
 - **2 Keys** (a button over the row labels, saved with the plug-in, off at first) splits the

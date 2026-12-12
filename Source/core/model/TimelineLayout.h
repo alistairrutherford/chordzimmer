@@ -163,6 +163,37 @@ namespace chordzimmer
             return sections[(size_t) s].x0 + (double) (tick - sectionTicks[(size_t) s]) * ppt + (pastGhost ? ghostWidthIn (s) : 0.0);
         }
 
+        // The tick at x (xOfTick's inverse, for the melody lane, 1.7): in a section, or the gap
+        // after it (its end); before the start, 0; after the end, past it at the same scale. The
+        // next slot inside a section counts as its tick.
+        double tickOfX (double x) const noexcept
+        {
+            const double ppt = geometry.pixelsPerTick();
+            if (sections.empty())
+                return std::max (0.0, (x - geometry.origin) / ppt);
+            if (x <= sections.front().x0)
+                return 0.0;
+            for (int s = numSections() - 1; s >= 0; --s)
+            {
+                const auto& span = sections[(size_t) s];
+                if (x < span.x0)
+                    continue;
+                double dx = x - span.x0;
+                if (ghostSection == s && hasGhost)
+                {
+                    if (x >= ghost.x1)
+                        dx -= ghost.width();
+                    else if (x >= ghost.x0)
+                        dx = ghost.x0 - span.x0;
+                }
+                const double ticks = dx / ppt;
+                const int length = (s + 1 < numSections() ? sectionTicks[(size_t) s + 1] : sectionTicks[(size_t) s] + (int) std::lround ((span.width() - ghostWidthIn (s)) / ppt))
+                                 - sectionTicks[(size_t) s];
+                return sectionTicks[(size_t) s] + (s + 1 < numSections() ? std::min (ticks, (double) length) : ticks);
+            }
+            return 0.0;
+        }
+
         double xOfBeat (double beat) const noexcept
         {
             return xOfTick ((long long) std::floor (beat * ticksPerBeat)) + (beat * ticksPerBeat - std::floor (beat * ticksPerBeat)) * geometry.pixelsPerTick();

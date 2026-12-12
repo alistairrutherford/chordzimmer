@@ -51,6 +51,7 @@
 #include "KeyMap.h"
 #include "MidiEvents.h"
 #include "NoteCollector.h"
+#include "MelodyPlayer.h"
 #include "ProgressionPlayer.h"
 #include "TestPattern.h"
 #include "Transport.h"
@@ -182,6 +183,7 @@ namespace chordzimmer
                 player.rewind();
             startPreviews (s, out);
 
+            melodyOut.clear();
             int i = 0;
             for (int seg = 0; seg < clock.numSegments(); ++seg)
             {
@@ -198,6 +200,7 @@ namespace chordzimmer
                 triggers.clear();
                 playOn = s.enabled && s.play && ! s.listening();
                 player.generate (PlayerSettings { playOn, s.sync, s.loop, s.startBar }, timeline, clock, seg, g.end - g.start, triggers, g.start);
+                melody.generate (player, timeline, clock.samplesPerQuarter(), g.start, g.end, melodyOut);   // 1.7: channel 2, no effects
                 if (previewEnd >= 0 && previewEnd < clock.blockStart() + g.end)
                 {
                     const auto at = previewEnd - clock.blockStart();
@@ -247,6 +250,13 @@ namespace chordzimmer
                 }
             }
 
+            if (melodyOut.size() > 0)
+            {
+                for (const auto& e : melodyOut)
+                    out.push (e);
+                out.sortBySample();
+            }
+
             seconds += numSamples * secondsPerSample;
             listenBeats += numSamples / beatSamples();
             if (current.listening())
@@ -262,6 +272,7 @@ namespace chordzimmer
         {
             performer.killAll (sample, out);
             voices.releaseAll (sample, out);
+            melody.releaseAll (sample, out);
             held = {};
             player.reset();
             previewEnd = -1;
@@ -604,6 +615,8 @@ namespace chordzimmer
         std::array<HeldKey, 128> held {};
         EventBuffer<256> injected;
         ProgressionPlayer player;
+        MelodyPlayer melody;
+        EventBuffer<512> melodyOut;       // this block's melody events, merged into the output at its end
         TimelineTriggers<256> triggers;
         Timeline timeline;
         bool timelineChanged = false;

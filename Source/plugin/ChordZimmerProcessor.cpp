@@ -743,6 +743,26 @@ namespace chordzimmer
         return file;
     }
 
+    juce::File ChordZimmerProcessor::writeMelodyExport (juce::String& error)
+    {
+        const auto p = getProgression();
+        if (p.melody.empty())
+        {
+            error = "Nothing to drag: the melody lane is empty.";
+            return {};
+        }
+        const auto song = renderMelody (p, hostBpm.load(), hostNumerator.load(), hostDenominator.load(), "Melody");
+        const auto bytes = writeMidiFile (song);
+        const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("ChordZimmer Export").getChildFile ("Melody.mid");
+        file.getParentDirectory().createDirectory();
+        if (! file.replaceWithData (bytes.data(), bytes.size()))
+        {
+            error = "Couldn't write " + file.getFullPathName();
+            return {};
+        }
+        return file;
+    }
+
     juce::AudioProcessorEditor* ChordZimmerProcessor::createEditor()
     {
         return new ChordZimmerEditor (*this);

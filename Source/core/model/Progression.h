@@ -27,6 +27,15 @@
 // Names are percent-encoded (anything but A-Z a-z 0-9 - _ . ~), so the line has no spaces or
 // colons inside a field and stays ASCII in the state XML. Reading is strict: any malformed token,
 // value out of range, unknown version or broken invariant rejects the whole text.
+//
+// The melody lane (1.7, Melody.h): the progression also holds a melody and ghost notes, each a
+// list of notes on the timeline (a start and a length in ticks from the progression's start, a
+// pitch and a velocity), sorted by start, then pitch, never two at one start and pitch. A text
+// with either is version czp2, its notes after the sections:
+//
+//   czp2 S:0:Verse C:0:0.4.7:384:0:0:-1 M:0:96:72:100 M:96:192:76:90 G:0:48:79:64
+//
+// Without them the text stays czp1, as before 1.7, so a melody-free state reads in older builds.
 #pragma once
 
 #include "../theory/PaletteBuilder.h"
@@ -49,6 +58,9 @@ namespace chordzimmer
     constexpr int maxSectionNameBytes = 48;                 // UTF-8
     constexpr int maxChordInversion = maxSlotInversion;
     constexpr int minChordOctave = minSlotOctave, maxChordOctave = maxSlotOctave;
+    constexpr int maxMelodyNotes = 512;                     // the melody lane's notes (1.7)
+    constexpr int maxGhostNotes = 1024;                     // and its ghost notes
+    constexpr int maxMelodyTick = maxProgressionChords * maxChordTicks;   // where a note may start
 
     //==========================================================================
     // Snap (PLAN.md §3.3): 1/16 … 1 bar, default 1/8; Off keeps any whole tick.
@@ -242,6 +254,22 @@ namespace chordzimmer
         }
     };
 
+    // A note of the melody lane, or a ghost note (1.7).
+    struct MelodyNote
+    {
+        int32_t start = 0, ticks = ticksPerBeat;   // from the progression's start
+        uint8_t pitch = 72, velocity = 100;
+
+        int32_t end() const noexcept { return start + ticks; }
+        bool operator== (const MelodyNote& o) const noexcept
+        {
+            return start == o.start && ticks == o.ticks && pitch == o.pitch && velocity == o.velocity;
+        }
+        bool operator!= (const MelodyNote& o) const noexcept { return ! (*this == o); }
+        // The lane's order: by start, then pitch.
+        bool before (const MelodyNote& o) const noexcept { return start != o.start ? start < o.start : pitch < o.pitch; }
+    };
+
     struct TickRange
     {
         int start = 0, end = 0;           // [start, end)
@@ -258,8 +286,9 @@ namespace chordzimmer
     struct ChordProgression
     {
         std::vector<ProgressionSection> sections;
+        std::vector<MelodyNote> melody, ghosts;   // the melody lane (1.7, Melody.h)
 
-        bool operator== (const ChordProgression& o) const { return sections == o.sections; }
+        bool operator== (const ChordProgression& o) const { return sections == o.sections && melody == o.melody && ghosts == o.ghosts; }
         bool operator!= (const ChordProgression& o) const { return ! (*this == o); }
 
         //======================================================================
@@ -794,6 +823,7 @@ namespace chordzimmer
     // The saved text (the plug-in state and presets). Message thread.
 
     constexpr const char* progressionTextVersion = "czp1";
+    constexpr const char* progressionTextVersionMelody = "czp2";   // with melody or ghost notes (1.7)
 
     namespace progression_detail
     {
@@ -854,7 +884,7 @@ namespace chordzimmer
 
     inline std::string progressionToText (const ChordProgression& p)
     {
-        std::string o = progressionTextVersion;
+        std::string o = p.melody.empty() && p.ghosts.empty() ? progressionTextVersion : progressionTextVersionMelody;
         for (const auto& s : p.sections)
         {
             o += " S:" + std::to_string ((int) s.colour) + ':' + progression_detail::percentEncode (s.name);
@@ -867,24 +897,30 @@ namespace chordzimmer
                    + ':' + std::to_string ((int) c.bass);
             }
         }
+        for (const auto* notes : { &p.melody, &p.ghosts })
+            for (const auto& n : *notes)
+                o += (notes == &p.melody ? " M:" : " G:") + std::to_string (n.start) + ':' + std::to_string (n.ticks) + ':'
+                   + std::to_string ((int) n.pitch) + ':' + std::to_string ((int) n.velocity);
         return o;
     }
 
     // Reads progressionToText's form. False, with `out` untouched, for anything else: another
     // version, a malformed token, a value out of range, a chord before any section, a section
-    // without chords, a name that isn't valid UTF-8 or is too long, or a limit exceeded.
+    // without chords, a name that isn't valid UTF-8 or is too long, or a limit exceeded; and for
+    // czp2, melody or ghost notes out of range, out of order, repeated or too many.
     inline bool progressionFromText (const std::string& text, ChordProgression& out)
     {
         using namespace progression_detail;
         using workspace_detail::split;
         using workspace_detail::toInt;
-        constexpr size_t maxTextBytes = 64 * 1024;
+        constexpr size_t maxTextBytes = 256 * 1024;
         if (text.size() > maxTextBytes)
             return false;
 
         const auto tokens = split (text, ' ');
-        if (tokens.empty() || tokens[0] != progressionTextVersion)
+        if (tokens.empty() || (tokens[0] != progressionTextVersion && tokens[0] != progressionTextVersionMelody))
             return false;
+        const bool withMelody = tokens[0] == progressionTextVersionMelody;
 
         ChordProgression p;
         int chords = 0;
@@ -929,11 +965,31 @@ namespace chordzimmer
                 p.sections.back().chords.push_back (makeProgressionChord (wc, ticks, inv, oct, bass));
                 ++chords;
             }
+            else if (withMelody && (tok.rfind ("M:", 0) == 0 || tok.rfind ("G:", 0) == 0))
+            {
+                const bool ghost = tok[0] == 'G';
+                auto& notes = ghost ? p.ghosts : p.melody;
+                const auto f = split (tok, ':');
+                int start = 0, ticks = 0, pitch = 0, velocity = 0;
+                if (f.size() != 5 || ! toInt (f[1], start) || ! toInt (f[2], ticks) || ! toInt (f[3], pitch) || ! toInt (f[4], velocity))
+                    return false;
+                if (! inRange (start, 0, maxMelodyTick) || ! inRange (ticks, 1, maxChordTicks) || ! inRange (pitch, 0, 127)
+                    || ! inRange (velocity, 1, 127))
+                    return false;
+                const MelodyNote n { start, ticks, (uint8_t) pitch, (uint8_t) velocity };
+                if ((! ghost && ! p.ghosts.empty())                      // the melody's notes come first
+                    || (int) notes.size() == (ghost ? maxGhostNotes : maxMelodyNotes)
+                    || (! notes.empty() && ! notes.back().before (n)))
+                    return false;
+                notes.push_back (n);
+            }
             else
                 return false;
         }
         if (! p.sections.empty() && p.sections.back().chords.empty())
             return false;
+        if (withMelody && p.melody.empty() && p.ghosts.empty())
+            return false;                 // czp2 is only written with notes
         out = std::move (p);
         return true;
     }
