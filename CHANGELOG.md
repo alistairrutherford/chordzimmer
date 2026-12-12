@@ -2,6 +2,9 @@
 
 ## 1.10.0 (2026-12-12): why
 
+Published as a GitHub release, as a universal macOS zip with both plug-ins and the Standalone
+(signed ad hoc, not notarized).
+
 - **Why**: while Relations is on, pointing at a palette chord puts one line before its notes in
   the Info View, saying why it is lit against the focus, or why not, in the lens:
   - **Function**: the dominant ("G7 is V7, the dominant of C: its B leads up to C, its F falls to
