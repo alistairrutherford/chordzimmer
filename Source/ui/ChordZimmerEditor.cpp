@@ -7,7 +7,8 @@ namespace chordzimmer
     {
         const juce::Identifier keyboardId ("keyboard"), widthId ("width"), heightId ("height"),
                                paletteFifthsId ("paletteFifths"), paletteScaleId ("paletteScale"), snapId ("snap"), zoomId ("zoom"),
-                               followId ("follow"), lensId ("relationsLens"), guideId ("guide");
+                               followId ("follow"), lensId ("relationsLens"), guideId ("guide"),
+                               twoKeysId ("twoKeys"), secondScaleId ("secondScale");
     }
 
     ChordZimmerEditor::ChordZimmerEditor (ChordZimmerProcessor& p)
@@ -56,6 +57,14 @@ namespace chordzimmer
         {
             processor.uiState.setProperty (lensId, (int) l, nullptr);
             timeline.setRelationLens (l);
+        };
+
+        // Two keys (1.6): saved with the plug-in, off at first, the second band's mode automatic.
+        palette.setTwoKeys ((bool) ui.getProperty (twoKeysId, false), secondScaleChoice ((int) ui.getProperty (secondScaleId, secondScaleAuto)));
+        palette.onTwoKeys = [this] (bool on, int c)
+        {
+            processor.uiState.setProperty (twoKeysId, on, nullptr);
+            processor.uiState.setProperty (secondScaleId, c, nullptr);
         };
 
         // The guide keyboard (1.5): saved with the plug-in, off at first.

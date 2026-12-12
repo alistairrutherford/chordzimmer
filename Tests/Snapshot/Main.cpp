@@ -50,6 +50,8 @@
 //  16. next slot   (1.3) the timeline's next slot: where it sits, its suggestions, the wheel
 //  17. guide       (1.5) the guide keyboard: off at first, the roles of the chord playing, else
 //                  the focus; saved with the plug-in; editor-guide
+//  18. two keys    (1.6) the palette's second band: the parallel mode, its cells (hear, focus,
+//                  relations), another mode chosen, ◀ ▶ moving both, saved; editor-two-keys
 //                  stepping through them, a double-click adding one (one undo step, the slot moving
 //                  on), a drop on it, none on an empty timeline; the editor-next snapshot
 //
@@ -369,6 +371,7 @@ static void testSnapshots (const juce::File& fixtures, const juce::File& out, bo
             editor->showKeyboard (! small);
             juce::StringArray found, unreachable;
             editor->getPalette().showRelations (true);   // (Next ▸ shows only then)
+            editor->getPalette().setTwoKeys (true, secondScaleAuto);   // (and the second key's label)
             for (const int popover : { 0, 1, 2 })   // none, Performance, Match
             {
                 editor->showPerformance (popover == 1);
@@ -390,6 +393,7 @@ static void testSnapshots (const juce::File& fixtures, const juce::File& out, bo
         editor->showPerformance (false);
         editor->showMatch (false);
         editor->getPalette().showRelations (false);
+        editor->getPalette().setTwoKeys (false, secondScaleAuto);
         editor->setSize (ChordZimmerEditor::defaultWidth, ChordZimmerEditor::defaultHeight);
         editor->showKeyboard (true);
         editor->refreshNow();
@@ -1773,6 +1777,81 @@ static void testGuide (const juce::File& fixtures, const juce::File& out, bool u
     closeEditor (*p, editor);
 }
 
+//==============================================================================
+// 18: the two-key palette (1.6, TwoKeys.h).
+
+static void testTwoKeys (const juce::File& fixtures, const juce::File& out, bool update)
+{
+    std::cout << "== two keys ==\n";
+    auto p = std::make_unique<ChordZimmerProcessor>();
+    p->prepareToPlay (48000.0, 512);
+    block (*p);
+    p->setProgression (song());
+    auto editor = openEditor (*p);
+    editor->setSize (ChordZimmerEditor::defaultWidth, ChordZimmerEditor::defaultHeight);
+    editor->showKeyboard (true);
+    editor->refreshNow();
+    auto& palette = editor->getPalette();
+    const auto numerals = [] (const PaletteGrid& g)
+    {
+        juce::StringArray n;
+        for (const auto& c : g.columns)
+            n.add (juce::String::fromUTF8 (c.numeral.c_str()));
+        return n.joinIntoString (" ");
+    };
+    check (! palette.twoKeysShown() && ! palette.secondLabel.isVisible() && palette.visibleRows() == 4, "off at first: one band, four rows");
+
+    palette.twoKeysButton.setToggleState (true, juce::dontSendNotification);
+    palette.twoKeysButton.onClick();
+    const juce::String label = palette.secondLabel.getText();
+    check (palette.twoKeysShown() && palette.secondLabel.isVisible() && palette.secondChoice() == secondScaleAuto
+               && numerals (palette.getSecondGrid()) == juce::String::fromUTF8 ("i ii\xc2\xb0 bIII iv v bVI bVII") && label.startsWith ("C Natural Minor (parallel)")
+               && (bool) p->uiState.getProperty ("twoKeys", false) && (int) p->uiState.getProperty ("secondScale", 0) == secondScaleAuto,
+           juce::String::fromUTF8 ("2 Keys: C Natural Minor (parallel) under C major, i ii\xc2\xb0 bIII \xe2\x80\xa6; saved (") + label + ")");
+
+    // Both bands show the same rows, the second under the first, column under column.
+    const ui::PalettePanel::CellRef c { 3, 0, 0 }, eb { 3, 2, 1 }, e { 3, 2, 0 };
+    const auto top = palette.cellBounds (c), low = palette.cellBounds (eb);
+    check (palette.visibleRows() == 2 && ! top.isEmpty() && ! low.isEmpty() && low.getY() > palette.secondLabel.getBottom() - 1
+               && top.getBottom() <= palette.secondLabel.getY() + 1 && std::abs (low.getCentreX() - palette.cellBounds (e).getCentreX()) < 0.5f,
+           "two rows a band; the second band under its label, Eb under Em");
+    check (palette.cell (eb) != nullptr && palette.cell (eb)->name == "Eb" && ! palette.cell (eb)->inKey
+               && palette.cellAt (low.getCentre()) == eb && palette.describe (eb).startsWith ("Eb (bIII): Eb G Bb. Out of the home key: Eb Bb."),
+           "its cells: Eb (bIII), out of C major, found and described (" + palette.describe (eb).upToFirstOccurrenceOf (".", true, false) + ")");
+
+    // A click on a second-band cell hears it and makes it the focus; Relations light it.
+    palette.relationsButton.setToggleState (true, juce::sendNotificationSync);
+    palette.relationsButton.onClick();
+    palette.mouseDown (mouse (palette, low.getCentre()));
+    palette.mouseUp (mouse (palette, low.getCentre(), {}));
+    editor->refreshNow();
+    const auto rel = [&] (int v, int d, int band) { const auto& r = palette.relationOf (v, d, band); return juce::String (r.label) + ":" + juce::String (r.common); };
+    const juce::String rels = rel (3, 0, 1) + " " + rel (3, 5, 1) + " " + rel (3, 6, 1) + " " + rel (3, 0, 0) + " " + rel (3, 5, 0);
+    check (palette.getFocus().root == 3 && rels == "rel:2 IV/bIII:1 V/bIII:1 :1 :0",
+           "clicking Eb: the focus; under it Cm rel, Ab IV/bIII, Bb V/bIII; above, C one note in common, Am none (" + rels + ")");
+    palette.showRelations (false);
+    snapshot (*editor, "editor-two-keys", fixtures, out, update);
+
+    // Another mode from the label's menu (here as the menu does it); ◀ ▶ move both bands.
+    palette.setTwoKeys (true, (int) Scale::Dorian);
+    palette.onTwoKeys (true, (int) Scale::Dorian);
+    check (palette.secondLabel.getText().startsWith ("C Dorian") && palette.cell ({ 3, 1, 1 })->name == "Dm" && palette.cell ({ 3, 1, 1 })->inKey
+               && (int) p->uiState.getProperty ("secondScale", -1) == (int) Scale::Dorian,
+           "C Dorian chosen: Dm in key; saved");
+    editor->getNavigator().stepFifth (-1);
+    check (palette.secondLabel.getText().startsWith ("F Dorian") && palette.cell ({ 3, 0, 1 })->name == "Fm", "a fifth down: F major over F Dorian");
+    editor->getNavigator().goHome();
+
+    closeEditor (*p, editor);
+    editor = openEditor (*p);
+    check (editor->getPalette().twoKeysShown() && editor->getPalette().secondChoice() == (int) Scale::Dorian, "reopened: two keys, Dorian, again");
+    editor->getPalette().twoKeysButton.setToggleState (false, juce::dontSendNotification);
+    editor->getPalette().twoKeysButton.onClick();
+    check (! editor->getPalette().twoKeysShown() && editor->getPalette().visibleRows() == 4 && ! (bool) p->uiState.getProperty ("twoKeys", true),
+           "off: one band of four rows again; saved");
+    closeEditor (*p, editor);
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
@@ -1806,6 +1885,7 @@ int main (int argc, char** argv)
     testFollow();
     testNextSlot (fixtures, out, update);
     testGuide (fixtures, out, update);
+    testTwoKeys (fixtures, out, update);
 
     std::cout << (failures == 0 ? "\nsnapshot: all passed\n" : "\n*** snapshot: " + std::to_string (failures) + " failure(s)\n");
     return failures == 0 ? 0 : 1;

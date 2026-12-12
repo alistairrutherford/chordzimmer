@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.6.0 (2026-12-12): the two-key palette
+
+- **2 Keys** (a button over the row labels, saved with the plug-in, off at first) splits the
+  palette into two bands: the palette's key as before, and under it the same key in another
+  mode, the same rows column under column and scrolled together (two rows a band at the default
+  size, the triads and the row above). The second band's label names it and opens a menu:
+  **Parallel** (Natural Minor under a major-family scale, Major under anything else) or any
+  scale. ◀ ▶ and the dial move both bands; numerals and in-key marks stay against the home key.
+- Its chords do all the palette's do: click to hear (and set the Relations focus), drag to the
+  timeline, double-click or right-click to add; Relations tag them too. Match ranks the first
+  band only. Orbs too small for two lines show the chord's name alone.
+- `secondScaleFor`, `secondScaleChoice` and `secondContext` in `core/theory/TwoKeys.h`, with
+  `test_twokeys` (worked out by hand); `PalettePanel::CellRef` gained a `band`. The snapshot
+  test's two-key checks and an `editor-two-keys` reference; the Info View scan points at the
+  second key's label too; the other references redrawn for the new button.
+
 ## 1.5.0 (2026-12-12): the guide keyboard
 
 - **Guide** (a button beside Keys, saved with the plug-in, off at first) marks every key of the

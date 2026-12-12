@@ -6,6 +6,8 @@ namespace chordzimmer::ui
     namespace
     {
         constexpr float minRowHeight = 36.0f;   // about four rows at the default size (PLAN.md §3.1)
+        constexpr float minBandRowHeight = 28.0f;   // two keys (1.6): two rows a band at the default size
+        constexpr float compactOrb = 28.0f;     // an orb shorter than this shows its name only
 
         int triadRow() noexcept
         {
@@ -86,6 +88,39 @@ namespace chordzimmer::ui
     }
 
     //==========================================================================
+    BandLabel::BandLabel()
+    {
+        setComponentID ("ui.secondKey");
+        setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    }
+
+    void BandLabel::setText (const juce::String& t)
+    {
+        if (t != text)
+        {
+            text = t;
+            repaint();
+        }
+    }
+
+    void BandLabel::paint (juce::Graphics& g)
+    {
+        const auto r = getLocalBounds().toFloat();
+        g.setFont (headingFont (11.0f, true));
+        const float w = (float) juce::GlyphArrangement::getStringWidthInt (headingFont (11.0f, true), text) + 12.0f;
+        g.setColour (colours::outline.withAlpha (0.7f));
+        g.fillRect (r.getX() + w, r.getCentreY() - 0.5f, r.getWidth() - w, 1.0f);
+        g.setColour (night::accent);
+        g.drawText (text, r.withTrimmedLeft (4.0f), juce::Justification::centredLeft);
+    }
+
+    void BandLabel::mouseUp (const juce::MouseEvent& e)
+    {
+        if (onClick && getLocalBounds().contains (e.getPosition()))
+            onClick();
+    }
+
+    //==========================================================================
     PalettePanel::PalettePanel (ChordZimmerProcessor& p) : processor (p)
     {
         setComponentID ("display.palette");
@@ -104,6 +139,17 @@ namespace chordzimmer::ui
         next.onEndPreview = [this] { processor.endPreview(); };
         next.onAdd = [this] (const ProgressionChord& c) { if (onAdd) onAdd (c); };
         addChildComponent (next);
+        twoKeysButton.setComponentID ("ui.twoKeys");
+        twoKeysButton.setClickingTogglesState (true);
+        twoKeysButton.onClick = [this]
+        {
+            setTwoKeys (twoKeysButton.getToggleState(), choice);
+            if (onTwoKeys)
+                onTwoKeys (twoKeys, choice);
+        };
+        addAndMakeVisible (twoKeysButton);
+        secondLabel.onClick = [this] { showSecondMenu(); };
+        addChildComponent (secondLabel);
         context.paletteKey = -1;                  // so the first setContext builds
         setContext ({});
         bottomRow = juce::jmax (0, triadRow() - 1);   // PLAN.md §3.1: the triads in view at first
@@ -119,6 +165,7 @@ namespace chordzimmer::ui
         context = c;
         grid = buildPalette (context);
         spelling = makeSpelling (context.paletteKey, context.paletteScale, context.fifths);
+        updateSecond();
         updateRelations();
         repaint();
     }
@@ -171,7 +218,61 @@ namespace chordzimmer::ui
     void PalettePanel::updateRelations()
     {
         relations = paletteRelations (grid, focus, focusNumeral, focusTonic, lens);
+        relations2 = twoKeys ? paletteRelations (grid2, focus, focusNumeral, focusTonic, lens) : decltype (relations2) {};
         next.setChords (nextChords (focus, context.homeKey, context.homeScale, 5, lens));
+    }
+
+    void PalettePanel::setTwoKeys (bool on, int c)
+    {
+        c = secondScaleChoice (c);
+        twoKeysButton.setToggleState (on, juce::dontSendNotification);
+        if (on == twoKeys && c == choice)
+            return;
+        twoKeys = on;
+        choice = c;
+        secondLabel.setVisible (on);
+        hovered = pressed = {};
+        updateSecond();
+        updateRelations();
+        if (on && bottomRow == juce::jmax (0, triadRow() - 1))
+            bottomRow = triadRow();            // two rows a band: the triads and the row above, not sus4
+        resized();
+        repaint();
+    }
+
+    // The second band (1.6): the palette's key in the mode chosen, against the same home.
+    void PalettePanel::updateSecond()
+    {
+        context2 = secondContext (context, choice);
+        grid2 = buildPalette (context2);
+        spelling2 = makeSpelling (context2.paletteKey, context2.paletteScale, context2.fifths);
+        secondLabel.setText (juce::String (spelling2.name (context2.paletteKey)) + " " + scaleInfo (context2.paletteScale).name
+                             + (choice == secondScaleAuto ? juce::String (" (parallel)") : juce::String()) + juce::String::fromUTF8 (" \xe2\x96\xbe"));
+    }
+
+    void PalettePanel::showSecondMenu()
+    {
+        juce::Component::SafePointer<PalettePanel> self (this);
+        const auto pick = [self] (int c)
+        {
+            if (self == nullptr)
+                return;
+            self->setTwoKeys (true, c);
+            if (self->onTwoKeys)
+                self->onTwoKeys (true, c);
+        };
+        juce::PopupMenu menu;
+        menu.addSectionHeader ("Second key: " + juce::String (spelling.name (context.paletteKey)) + " in");
+        menu.addItem ("Parallel (" + juce::String (scaleInfo (secondScaleFor (context.paletteScale, secondScaleAuto)).name) + ")", true,
+                      choice == secondScaleAuto, [pick] { pick (secondScaleAuto); });
+        menu.addSeparator();
+        for (int s = 0; s < numScales; ++s)
+        {
+            if (s == (int) Scale::HarmonicMajor || s == (int) Scale::LocrianNatural6)
+                menu.addSeparator();           // the church modes, the rest, the minor scales' modes
+            menu.addItem (scaleInfo ((Scale) s).name, true, choice == s, [pick, s] { pick (s); });
+        }
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&secondLabel));
     }
 
     void PalettePanel::setLens (RelationLens l)
@@ -228,12 +329,24 @@ namespace chordzimmer::ui
         return { r.getX() - labelWidth, r.getY(), labelWidth, r.getHeight() };
     }
 
-    int PalettePanel::visibleRows() const noexcept
+    juce::Rectangle<int> PalettePanel::bandArea (int band) const
     {
-        return juce::jlimit (1, numTierVariants, (int) ((float) rowsArea().getHeight() / minRowHeight));
+        auto r = rowsArea();
+        if (! twoKeys)
+            return r;
+        const int h = (r.getHeight() - dividerHeight) / 2;
+        auto first = r.removeFromTop (h);
+        r.removeFromTop (dividerHeight);
+        return band == 0 ? first : r.withHeight (h);
     }
 
-    float PalettePanel::rowHeight() const { return (float) rowsArea().getHeight() / (float) visibleRows(); }
+    // Rows a band (both bands show the same ones).
+    int PalettePanel::visibleRows() const noexcept
+    {
+        return juce::jlimit (1, numTierVariants, (int) ((float) bandArea (0).getHeight() / (twoKeys ? minBandRowHeight : minRowHeight)));
+    }
+
+    float PalettePanel::rowHeight() const { return (float) bandArea (0).getHeight() / (float) visibleRows(); }
 
     void PalettePanel::scrollRows (int delta)
     {
@@ -256,16 +369,16 @@ namespace chordzimmer::ui
 
     const PaletteCell* PalettePanel::cell (CellRef r) const noexcept
     {
-        if (r.variant < 0 || r.variant >= numTierVariants || r.degree < 0 || r.degree >= numPaletteColumns)
+        if (r.variant < 0 || r.variant >= numTierVariants || r.degree < 0 || r.degree >= numPaletteColumns || r.band < 0 || r.band >= numBands())
             return nullptr;
-        return &grid.rows[(size_t) r.variant].cells[(size_t) r.degree];
+        return &(r.band == 1 ? grid2 : grid).rows[(size_t) r.variant].cells[(size_t) r.degree];
     }
 
     juce::Rectangle<float> PalettePanel::cellBounds (CellRef r) const
     {
         if (cell (r) == nullptr || r.variant < bottomRow || r.variant >= bottomRow + visibleRows())
             return {};
-        const auto area = rowsArea().toFloat();
+        const auto area = bandArea (r.band).toFloat();
         const float h = rowHeight(), w = area.getWidth() / (float) numPaletteColumns;
         const int fromTop = bottomRow + visibleRows() - 1 - r.variant;
         const auto slot = juce::Rectangle<float> (area.getX() + w * (float) r.degree, area.getY() + h * (float) fromTop, w, h);
@@ -276,12 +389,13 @@ namespace chordzimmer::ui
 
     PalettePanel::CellRef PalettePanel::cellAt (juce::Point<float> p) const
     {
-        const auto area = rowsArea().toFloat();
+        const int band = twoKeys && bandArea (1).toFloat().contains (p) ? 1 : 0;
+        const auto area = bandArea (band).toFloat();
         if (! area.contains (p))
             return {};
         const float h = rowHeight(), w = area.getWidth() / (float) numPaletteColumns;
         const int fromTop = (int) ((p.y - area.getY()) / h);
-        const CellRef r { bottomRow + visibleRows() - 1 - fromTop, juce::jlimit (0, numPaletteColumns - 1, (int) ((p.x - area.getX()) / w)) };
+        const CellRef r { bottomRow + visibleRows() - 1 - fromTop, juce::jlimit (0, numPaletteColumns - 1, (int) ((p.x - area.getX()) / w)), band };
         const auto* c = cell (r);
         return c != nullptr && c->exists && cellBounds (r).expanded (4.0f).contains (p) ? r : CellRef {};
     }
@@ -291,12 +405,13 @@ namespace chordzimmer::ui
         const auto* c = cell (r);
         if (c == nullptr || ! c->exists)
             return {};
+        const auto& sp = r.band == 1 ? spelling2 : spelling;
         juce::String notes, out;
         for (int i = 0; i < c->numNotes; ++i)
-            notes << (i ? " " : "") << spelling.name (c->notes[(size_t) i] % 12);
+            notes << (i ? " " : "") << sp.name (c->notes[(size_t) i] % 12);
         for (int pc = 0; pc < 12; ++pc)
             if ((c->outOfKey >> pc) & 1u)
-                out << (out.isEmpty() ? "" : " ") << spelling.name (pc);
+                out << (out.isEmpty() ? "" : " ") << sp.name (pc);
         return juce::String::fromUTF8 (c->name.c_str()) + " (" + juce::String::fromUTF8 (c->numeral.c_str()) + "): " + notes + ". "
              + (c->inKey ? juce::String ("In the home key.") : "Out of the home key: " + out + ".")
              + " Click to hear, drag to the timeline, double-click to add.";
@@ -309,6 +424,10 @@ namespace chordzimmer::ui
         lensButton.setBounds (title.withX (title.getX() + 151).withWidth (82).reduced (0, 1));
         followBox.setBounds (title.withX (title.getX() + 242).withWidth (70));
         next.setBounds (title.withX (title.getX() + 318).withWidth (juce::jmax (0, juce::jmin (380, title.getWidth() - 318 - 210))).reduced (0, 1));
+        // 2 Keys: over the row labels, beside the column headers.
+        twoKeysButton.setBounds (juce::Rectangle<int> (padding, padding + titleHeight, labelWidth, headerHeight).withSizeKeepingCentre (labelWidth - 4, 22));
+        const auto rows = rowsArea();
+        secondLabel.setBounds (rows.getX() - labelWidth, bandArea (0).getBottom(), rows.getWidth() + labelWidth, dividerHeight);
         scrollRows (0);   // keep the rows within range at the new height
     }
 
@@ -348,20 +467,22 @@ namespace chordzimmer::ui
             g.drawText (juce::String::fromUTF8 (col.rootName.c_str()), r, juce::Justification::centredTop);
         }
 
-        // Rows, top to bottom, with their labels and a line between tiers.
+        // Rows, top to bottom, with their labels and a line between tiers; with two keys, each
+        // band (1.6) the same rows of its grid.
         const auto rows = rowsArea().toFloat();
         const auto labels = labelArea().toFloat();
         const float h = rowHeight();
         const int shown = visibleRows();
         juce::Graphics::ScopedSaveState clip (g);
         g.reduceClipRegion (getLocalBounds().reduced (padding).withTrimmedTop (titleHeight + headerHeight));
+        for (int band = 0; band < numBands(); ++band)
         for (int k = 0; k < shown; ++k)
         {
             const int v = bottomRow + shown - 1 - k;
             if (v < 0 || v >= numTierVariants)
                 continue;
-            const auto& row = grid.rows[(size_t) v];
-            const float y = rows.getY() + h * (float) k;
+            const auto& row = (band == 1 ? grid2 : grid).rows[(size_t) v];
+            const float y = (float) bandArea (band).getY() + h * (float) k;
             const auto labelBox = juce::Rectangle<float> (labels.getX(), y, labels.getWidth() - 6.0f, h);
             g.setColour (colours::dim);
             g.setFont (headingFont (12.0f, true));
@@ -382,7 +503,7 @@ namespace chordzimmer::ui
 
             for (int d = 0; d < numPaletteColumns; ++d)
             {
-                const CellRef ref { v, d };
+                const CellRef ref { v, d, band };
                 const auto& c = row.cells[(size_t) d];
                 auto orb = cellBounds (ref);
                 if (! c.exists)
@@ -399,8 +520,8 @@ namespace chordzimmer::ui
                     orb = orb.withSizeKeepingCentre (orb.getWidth() * 1.06f, orb.getHeight() * 1.06f);
                 const float glow = lit ? night::glowIdle + (night::glowPlay - night::glowIdle) * pulse
                                        : (hover || down ? night::glowHover : night::glowIdle * 0.6f);
-                const int rank = matchActive ? matchRank (v, d) : 0;
-                const auto& relation = relations[(size_t) v][(size_t) d];
+                const int rank = matchActive && band == 0 ? matchRank (v, d) : 0;   // Match ranks the first band
+                const auto& relation = relationOf (v, d, band);
                 const bool showRel = ! matchActive && relationsShown() && focus.valid();
                 const bool isFocus = showRel && ChordId::of (c) == focus;
                 const bool faded = (matchActive && rank == 0) || (showRel && ! isFocus && ! relation.related());
@@ -425,12 +546,21 @@ namespace chordzimmer::ui
                 const auto ink = darkInk ? night::bgTop : night::text;
                 auto text = orb.reduced (6.0f, 3.0f);
                 g.setColour (ink);
+                if (orb.getHeight() < compactOrb)
+                {
+                    // Two keys at a small size: the name alone (the numeral is in the Info View).
+                    g.setFont (headingFont (12.0f, true));
+                    g.drawFittedText (juce::String::fromUTF8 (c.name.c_str()), orb.reduced (6.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                }
+                else
+                {
                 g.setFont (headingFont (juce::jlimit (12.0f, 17.0f, orb.getHeight() * 0.36f), true));
                 g.drawFittedText (juce::String::fromUTF8 (c.name.c_str()), text.removeFromTop (text.getHeight() * 0.58f).toNearestInt(),
                                   juce::Justification::centredBottom, 1, 0.6f);
                 g.setColour (darkInk ? night::bgTop.withAlpha (0.65f) : (c.inKey ? night::text.withAlpha (0.75f) : night::textDim));
                 g.setFont (font (juce::jlimit (9.5f, 11.5f, orb.getHeight() * 0.24f)));
                 g.drawFittedText (juce::String::fromUTF8 (c.numeral.c_str()), text.toNearestInt(), juce::Justification::centredTop, 1, 0.6f);
+                }
                 if (faded)
                     g.endTransparencyLayer();
                 if (lit)

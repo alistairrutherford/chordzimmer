@@ -26,12 +26,18 @@
 // Lenses (1.4), the menu button beside the toggle: Function (the above), Smooth (cells within 3
 // semitones of voice leading light, P/L/R tags) or Bold (borrowed "mix", chromatic mediants
 // "med", "bII", "tt"); Next ▸ follows the lens, and so does the timeline's Replace with ▸.
+//
+// Two keys (1.6, TwoKeys.h), the 2 Keys button over the row labels: a second band under the
+// first, the palette's key in another mode (the parallel one at first; its label's menu picks
+// any), the same rows column under column, scrolled together. Its cells do all the first's do;
+// Match ranks the first band's only.
 #pragma once
 
 #include "Keyboards.h"
 #include "Theme.h"
 #include "../core/theory/CircleOfFifths.h"
 #include "../core/theory/PaletteBuilder.h"
+#include "../core/theory/TwoKeys.h"
 #include "../core/model/Relations.h"
 
 namespace chordzimmer::ui
@@ -54,6 +60,21 @@ namespace chordzimmer::ui
 
     private:
         std::vector<PaletteCell> chords;
+    };
+
+    // The second band's label: its key and mode, and a menu of modes on a click.
+    class BandLabel : public juce::Component
+    {
+    public:
+        BandLabel();
+        void setText (const juce::String&);
+        const juce::String& getText() const noexcept { return text; }
+        void paint (juce::Graphics&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        std::function<void()> onClick;
+
+    private:
+        juce::String text;
     };
 
     class PalettePanel : public juce::Component,
@@ -90,7 +111,10 @@ namespace chordzimmer::ui
         RelationLens getLens() const noexcept { return lens; }
         juce::TextButton lensButton;
         std::function<void (RelationLens)> onLens;   // the menu chose a lens
-        const Relation& relationOf (int variant, int degree) const noexcept { return relations[(size_t) variant][(size_t) degree]; }
+        const Relation& relationOf (int variant, int degree, int band = 0) const noexcept
+        {
+            return (band == 1 ? relations2 : relations)[(size_t) variant][(size_t) degree];
+        }
         std::function<void (const PaletteCell&)> onFocus;   // a cell was clicked
         juce::TextButton relationsButton { "Relations" };
         // Follow (1.2): the editor brings the chord that's playing on screen while it's ticked.
@@ -98,6 +122,15 @@ namespace chordzimmer::ui
         bool following() const noexcept { return followBox.getToggleState(); }
         std::function<void (bool)> onFollow;
         NextStrip next;
+
+        // Two keys (1.6): on or off, and the second band's mode (secondScaleAuto or a Scale).
+        void setTwoKeys (bool on, int choice);
+        bool twoKeysShown() const noexcept { return twoKeys; }
+        int secondChoice() const noexcept { return choice; }
+        const PaletteGrid& getSecondGrid() const noexcept { return grid2; }
+        std::function<void (bool, int)> onTwoKeys;   // the button or the menu changed them
+        juce::TextButton twoKeysButton { "2 Keys" };
+        BandLabel secondLabel;
 
         // Rows: `firstRow` is the bottom one shown (a variant index, 0 = "5").
         int firstRow() const noexcept { return bottomRow; }
@@ -108,8 +141,9 @@ namespace chordzimmer::ui
         struct CellRef
         {
             int variant = -1, degree = -1;
+            int band = 0;                  // 1: the second key's band (two keys)
             bool valid() const noexcept { return variant >= 0 && degree >= 0; }
-            bool operator== (const CellRef& o) const noexcept { return variant == o.variant && degree == o.degree; }
+            bool operator== (const CellRef& o) const noexcept { return variant == o.variant && degree == o.degree && band == o.band; }
         };
         CellRef cellAt (juce::Point<float>) const;          // an existing cell shown there, or invalid
         juce::Rectangle<float> cellBounds (CellRef) const;  // its orb; empty when not shown
@@ -135,6 +169,10 @@ namespace chordzimmer::ui
         juce::Rectangle<int> headerArea() const;
         juce::Rectangle<int> rowsArea() const;
         juce::Rectangle<int> labelArea() const;
+        juce::Rectangle<int> bandArea (int band) const;   // the rows of a band (both: rowsArea)
+        int numBands() const noexcept { return twoKeys ? 2 : 1; }
+        void showSecondMenu();
+        void updateSecond();
         float rowHeight() const;
         void endPreview();
         void showMenu (CellRef);
@@ -159,8 +197,13 @@ namespace chordzimmer::ui
         std::string focusNumeral;
         bool focusTonic = false;
         RelationLens lens = RelationLens::Function;
-        std::array<std::array<Relation, numPaletteColumns>, numTierVariants> relations {};
+        std::array<std::array<Relation, numPaletteColumns>, numTierVariants> relations {}, relations2 {};
+        bool twoKeys = false;
+        int choice = secondScaleAuto;
+        PaletteContext context2;
+        PaletteGrid grid2;
+        Spelling spelling2;
 
-        static constexpr int padding = 10, titleHeight = 22, headerHeight = 30, labelWidth = 52, scrollWidth = 6;
+        static constexpr int padding = 10, titleHeight = 22, headerHeight = 30, labelWidth = 52, scrollWidth = 6, dividerHeight = 20;
     };
 }
