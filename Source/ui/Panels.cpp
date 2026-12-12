@@ -5,8 +5,10 @@ namespace chordzimmer::ui
 {
     //==========================================================================
     TopBar::TopBar (ChordZimmerProcessor& p, Bindings& b, std::function<void (bool)> showKeyboard)
-        : presets (p), exportHandle (p), enable (b, params::enable, "On")
+        : presets (p), exportHandle (p), link (b, params::link, "Link"), processor (p), enable (b, params::enable, "On")
     {
+        link.setCaptionLeft (30);
+        addAndMakeVisible (link);
         enable.setTooltip ("On: chords from every key. Off: notes pass through unchanged");
         addAndMakeVisible (enable);
         addAndMakeVisible (presets);
@@ -30,6 +32,22 @@ namespace chordzimmer::ui
     {
         presets.refresh();
         exportHandle.refresh();
+        const int state = processor.linkState.load (std::memory_order_relaxed);
+        const bool followed = processor.linkFollowed.load (std::memory_order_relaxed);
+        if (state != shownLink || followed != shownFollowed)
+        {
+            shownLink = state;
+            shownFollowed = followed;
+            link.setTooltip (state == 2 ? "Link: another ChordZimmer leads this link already; choose another letter"
+                             : state == 1 ? (followed ? "Link: leading; a ChordZimmer Track follows" : "Link: leading; no ChordZimmer Track follows yet")
+                                          : "Link: Off. ChordZimmer Track instances follow a ChordZimmer on their link (A-D)");
+            repaint (linkDot().expanded (2));
+        }
+    }
+
+    juce::Rectangle<int> TopBar::linkDot() const
+    {
+        return { link.getRight() + 4, link.getBounds().getCentreY() - 3, 6, 6 };
     }
 
     void TopBar::paint (juce::Graphics& g)
@@ -49,6 +67,13 @@ namespace chordzimmer::ui
         g.drawText ("ChordZimmer", nameArea, juce::Justification::centredLeft);
         g.setColour (night::accent);
         g.fillEllipse (r.getX() + w + 3.0f, r.getCentreY() + 4.0f, 5.0f, 5.0f);
+
+        // The link's dot (1.8): teal while a Track follows, rose when the link is taken.
+        if (shownLink == 2 || (shownLink == 1 && shownFollowed))
+        {
+            g.setColour (shownLink == 2 ? night::danger : night::majorFrom);
+            g.fillEllipse (linkDot().toFloat());
+        }
     }
 
     void TopBar::resized()
@@ -60,7 +85,9 @@ namespace chordzimmer::ui
         keyboardButton.setBounds (r.removeFromRight (52).withSizeKeepingCentre (52, 28));
         r.removeFromRight (6);
         guideButton.setBounds (r.removeFromRight (58).withSizeKeepingCentre (58, 28));
-        r.removeFromRight (8);
+        r.removeFromRight (14);
+        link.setBounds (r.removeFromRight (80).withSizeKeepingCentre (80, 28));
+        r.removeFromRight (10);
         exportHandle.setBounds (r.removeFromRight (104).withSizeKeepingCentre (104, 28));
         r.removeFromRight (12);
         presets.setBounds (r.removeFromLeft (juce::jmin (r.getWidth(), 360)).withTrimmedBottom (2));

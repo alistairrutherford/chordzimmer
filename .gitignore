@@ -11,6 +11,9 @@ xcuserdata/
 *.xcuserstate
 Builds/MacOSX/*.xcodeproj/project.xcworkspace/xcuserdata/
 Builds/MacOSX/*.xcodeproj/xcuserdata/
+Builds/MacOSXTrack/build/
+Builds/MacOSXTrack/*.xcodeproj/project.xcworkspace/xcuserdata/
+Builds/MacOSXTrack/*.xcodeproj/xcuserdata/
 
 # JUCE generated intermediate (kept: .jucer is the source of truth)
 **/JuceLibraryCode/

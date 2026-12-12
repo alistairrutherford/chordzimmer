@@ -7,7 +7,7 @@ key; **borrowing** around the circle of fifths and from parallel modes; a sectio
 MIDI clips. It makes no sound itself: it sends MIDI to an instrument on another track.
 It's a fork of [ChordMonkey](../chordmonkey). The plan and its status are in [PLAN.md](PLAN.md).
 
-**Version 1.7.0** (2026-12-12: the melody lane; 1.6.0 added the two-key palette; 1.5.0 added the guide keyboard; 1.4.0 added Relations lenses; 1.3.0 added the next slot; 1.2.1 made the playing chord stand out; 1.2.0 added Follow; 1.1.0 tuned the MIDI import on real files; 1.0.0 finished PLAN.md's phases). What changed:
+**Version 1.8.0** (2026-12-12: ChordZimmer Track, a linked companion plug-in; 1.7.0 added the melody lane; 1.6.0 added the two-key palette; 1.5.0 added the guide keyboard; 1.4.0 added Relations lenses; 1.3.0 added the next slot; 1.2.1 made the playing chord stand out; 1.2.0 added Follow; 1.1.0 tuned the MIDI import on real files; 1.0.0 finished PLAN.md's phases). What changed:
 [CHANGELOG.md](CHANGELOG.md).
 
 ![The ChordZimmer editor in the Night Studio theme](docs/editor.png)
@@ -75,6 +75,24 @@ It's a fork of [ChordMonkey](../chordmonkey). The plan and its status are in [PL
 
 The Info View along the bottom says what anything under the mouse does.
 
+**ChordZimmer Track** (a second VST3, since 1.8) goes on your melody and bass tracks and follows
+the ChordZimmer on the same **Link** (A–D, in ChordZimmer's top bar; A by default). It plays one
+part, chosen with **Part**:
+
+- **Melody**: ChordZimmer's melody lane, on this track (an octave up or down if you like), and
+  ChordZimmer stops sending it on channel 2.
+- **Bass**: each chord's bass note (its lowest, so a slash chord's bass; or its root) in the octave
+  chosen, held, or struck every beat or eighth while the song plays.
+- **Fit**: what you play on this track, each note moved to the nearest note of the chord (or of
+  ChordZimmer's key).
+
+While ChordZimmer's timeline plays in Sync, the Track runs its own copy of it against Live's clock,
+so its notes land on the same sample as the chords. Otherwise (Preview, chords played on the
+keys or the palette) it follows what ChordZimmer sounds, a block behind. Its window shows whether
+it's following, the chord and key, and a keyboard marking the chord's root and tones. The link is
+shared memory on this Mac, so a Track follows a ChordZimmer in another host too; in ChordZimmer, a
+teal dot beside Link means a Track follows, a rose one that another ChordZimmer has that letter.
+
 ## Build, test, install
 
 Needs Xcode and JUCE 8.0.14 at `~/Development/JUCE` (or `--juce DIR`; for the tests, `JUCE=DIR`).
@@ -96,10 +114,11 @@ Tests/run_bench.sh
 ```
 
 - `run_tests.sh`: the core tests (plain C++, no JUCE): theory, palette, navigator, progression,
-  timeline gestures, playback, Match, Relations, export.
-- `install.sh --validate`: builds the VST3 and the Standalone (Release, universal), signs them ad
-  hoc, installs them in `~/Library/Audio/Plug-Ins/VST3` and `~/Applications`, and runs `pluginval`
-  at strictness 10.
+  timeline gestures, playback, Match, Relations, export, the melody lane, the link and the Track.
+- `install.sh --validate`: builds the VST3 and the Standalone, and the ChordZimmer Track VST3
+  (`ChordZimmerTrack.jucer`), (Release, universal), signs them ad hoc, installs them in
+  `~/Library/Audio/Plug-Ins/VST3` and `~/Applications`, and runs `pluginval` at strictness 10 on
+  both VST3s.
 - `run_snapshot.sh`: the editor snapshot test (JUCE): renders the editor against the reference
   images in `Tests/fixtures/snapshot` (`--update` after a deliberate UI change, `--no-pixels` on
   another Mac), scripts the mouse gestures, and checks state, presets, real-time safety (no
@@ -120,6 +139,9 @@ snapshot test without pixel comparison, and the benchmark. User presets live in
    double-click chords onto the timeline. Play in Sync follows Live's transport; Preview plays on
    its own.
 4. Drag *Drag MIDI* onto a track for a clip, or record the instrument track while it plays.
+5. For a melody or bass part: put **ChordZimmer Track** on another MIDI track, pick its Part, and
+   give an instrument track *MIDI From: <that track> → ChordZimmer Track*. Its Link letter has to
+   match ChordZimmer's (both A at first).
 
 Notes:
 

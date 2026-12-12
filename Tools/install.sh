@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# Builds ChordZimmer from this checkout and installs it for the current user (ChordChimp's PLAN.md §6, Phase 4:
+# Builds ChordZimmer and ChordZimmer Track (1.8) from this checkout and installs them for the current user (ChordChimp's PLAN.md §6, Phase 4:
 # personal use, ad-hoc signed; no Developer ID or .pkg).
 #
 #   Tools/install.sh                  build (Release, universal), sign ad hoc, install
-#   Tools/install.sh --validate       … then run pluginval (strictness 10) on the installed VST3
+#   Tools/install.sh --validate       … then run pluginval (strictness 10) on the installed VST3s
 #   Tools/install.sh --no-build       install the last build (dist/build) again
-#   Tools/install.sh --uninstall      remove the installed plug-in and app (presets stay)
+#   Tools/install.sh --uninstall      remove the installed plug-ins and app (presets stay)
 #
 #   --juce DIR        the JUCE 8.0.14 checkout (default: $JUCE_DIR, else ~/Development/JUCE)
 #   --no-standalone   install the VST3 only
 #
 # Installs, for this user only:
 #   ~/Library/Audio/Plug-Ins/VST3/ChordZimmer.vst3
+#   ~/Library/Audio/Plug-Ins/VST3/ChordZimmer Track.vst3   (the companion, VST3 only)
 #   ~/Applications/ChordZimmer.app            (the Standalone)
 #   ~/Music/ChordZimmer/Presets/User/         (an empty folder for user presets; the factory
 #                                           presets are built into the plug-in)
@@ -51,7 +52,7 @@ say () { printf '== %s\n' "$*"; }
 fail () { printf 'install.sh: %s\n' "$*" >&2; exit 1; }
 
 if [[ $uninstall == 1 ]]; then
-    for b in "$VST3_DIR/ChordZimmer.vst3" "$APP_DIR/ChordZimmer.app"; do
+    for b in "$VST3_DIR/ChordZimmer.vst3" "$VST3_DIR/ChordZimmer Track.vst3" "$APP_DIR/ChordZimmer.app"; do
         if [[ -e "$b" ]]; then rm -rf "$b"; say "removed $b"; fi
     done
     say "user presets left in ${PRESET_DIR%/User}"
@@ -60,6 +61,7 @@ fi
 
 [[ "$(uname -s)" == Darwin ]] || fail "macOS only."
 PRODUCTS="$BUILD_DIR/Builds/MacOSX/build/Release"
+TRACK_PRODUCTS="$BUILD_DIR/Builds/MacOSXTrack/build/Release"
 
 if [[ $build == 1 ]]; then
     xcodebuild -version > /dev/null 2>&1 \
@@ -84,12 +86,14 @@ if [[ $build == 1 ]]; then
     say "preparing $BUILD_DIR (JUCE $version at $JUCE)"
     rm -rf "$BUILD_DIR"
     mkdir -p "$BUILD_DIR"
-    cp "$REPO/ChordZimmer.jucer" "$BUILD_DIR/"
+    cp "$REPO/ChordZimmer.jucer" "$REPO/ChordZimmerTrack.jucer" "$BUILD_DIR/"
     cp -R "$REPO/Source" "$REPO/Resources" "$BUILD_DIR/"
-    sed -i '' -e "s#<MODULEPATH id=\"\([a-z_]*\)\" path=\"[^\"]*\"/>#<MODULEPATH id=\"\1\" path=\"$JUCE/modules\"/>#" \
-              -e 's#<CONFIGURATION #<CONFIGURATION enablePluginBinaryCopyStep="0" #' "$BUILD_DIR/ChordZimmer.jucer"
-    "$PROJUCER" --resave "$BUILD_DIR/ChordZimmer.jucer" > "$BUILD_DIR/projucer.log" 2>&1 \
-        || { cat "$BUILD_DIR/projucer.log" >&2; fail "Projucer couldn't save the project"; }
+    for jucer in ChordZimmer ChordZimmerTrack; do
+        sed -i '' -e "s#<MODULEPATH id=\"\([a-z_]*\)\" path=\"[^\"]*\"/>#<MODULEPATH id=\"\1\" path=\"$JUCE/modules\"/>#" \
+                  -e 's#<CONFIGURATION #<CONFIGURATION enablePluginBinaryCopyStep="0" #' "$BUILD_DIR/$jucer.jucer"
+        "$PROJUCER" --resave "$BUILD_DIR/$jucer.jucer" > "$BUILD_DIR/projucer.log" 2>&1 \
+            || { cat "$BUILD_DIR/projucer.log" >&2; fail "Projucer couldn't save $jucer.jucer"; }
+    done
 
     say "building VST3 and Standalone (Release, arm64 + x86_64); log: $BUILD_DIR/xcodebuild.log"
     if ! xcodebuild -project "$BUILD_DIR/Builds/MacOSX/ChordZimmer.xcodeproj" -target "ChordZimmer - All" -configuration Release build \
@@ -97,9 +101,16 @@ if [[ $build == 1 ]]; then
         grep -E "error:" "$BUILD_DIR/xcodebuild.log" | sort -u | head -20 >&2
         fail "the build failed (see $BUILD_DIR/xcodebuild.log)"
     fi
+    say "building ChordZimmer Track (VST3); log: $BUILD_DIR/xcodebuild-track.log"
+    if ! xcodebuild -project "$BUILD_DIR/Builds/MacOSXTrack/ChordZimmerTrack.xcodeproj" -target "ChordZimmerTrack - All" -configuration Release build \
+            > "$BUILD_DIR/xcodebuild-track.log" 2>&1; then
+        grep -E "error:" "$BUILD_DIR/xcodebuild-track.log" | sort -u | head -20 >&2
+        fail "the Track build failed (see $BUILD_DIR/xcodebuild-track.log)"
+    fi
 fi
 
 [[ -d "$PRODUCTS/ChordZimmer.vst3" ]] || fail "no build in $PRODUCTS: run without --no-build"
+[[ -d "$TRACK_PRODUCTS/ChordZimmer Track.vst3" ]] || fail "no Track build in $TRACK_PRODUCTS: run without --no-build"
 
 # Ad-hoc signature (no identity: "-"), then a strict check. Xcode signs ad hoc already; this
 # makes the signature independent of the Xcode settings and seals the final bundle.
@@ -124,6 +135,8 @@ install_bundle () {
 
 sign "$PRODUCTS/ChordZimmer.vst3"
 install_bundle "$PRODUCTS/ChordZimmer.vst3" "$VST3_DIR"
+sign "$TRACK_PRODUCTS/ChordZimmer Track.vst3"
+install_bundle "$TRACK_PRODUCTS/ChordZimmer Track.vst3" "$VST3_DIR"
 if [[ $standalone == 1 ]]; then
     sign "$PRODUCTS/ChordZimmer.app"
     install_bundle "$PRODUCTS/ChordZimmer.app" "$APP_DIR"
@@ -138,5 +151,6 @@ cat <<EOF
 == done. In Ableton Live: Settings → Plug-Ins → turn on "Use VST3 Plug-In System Folders"
    (once), then Rescan, or restart Live. ChordZimmer appears under Plug-Ins → VST3 → Alistair
    Rutherford. Put it on a MIDI track and give an instrument track "MIDI From: <that track> →
-   ChordZimmer" (README.md, "In Live").
+   ChordZimmer" (README.md, "In Live"). ChordZimmer Track goes on a melody or bass track the
+   same way, with the same Link letter as ChordZimmer (README.md, "ChordZimmer Track").
 EOF

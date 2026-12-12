@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.8.0 (2026-12-12): ChordZimmer Track
+
+- **ChordZimmer Track**, a second VST3 (`ChordZimmerTrack.jucer`, `Source/track`), for melody and
+  bass tracks. It follows the ChordZimmer on its **Link** (A–D) and plays one **Part**:
+  **Melody** (the melody lane, Octave −3…3; ChordZimmer stops sending it on channel 2 while a Track
+  plays it, and takes it back 1.5 s after none does), **Bass** (each chord's bass or root note in
+  Octave C−1…C4, Hold, Beats or Eighths, Velocity), or **Fit** (notes played on the track moved to
+  the nearest note of the chord or the key, the lower one on a tie; each note-off follows its
+  note). Channel sets its output channel. Not linked, Link Off or Enable off: notes pass through.
+- In Sync the Track runs its own `ProgressionPlayer` on ChordZimmer's timeline against its own
+  host clock, so its chord lines fall on the same samples; otherwise it follows the chord
+  ChordZimmer sounds (Preview, the keys, the palette) from the start of the next block.
+- Its window: Link, Part and the part's controls, whether it's following ("in time with its
+  timeline" or "the chords it plays") or which letter to set on ChordZimmer, the chord and key
+  now, and a keyboard (C1–B5) marking the root, the chord's tones, the key, and the notes playing.
+- ChordZimmer: a **Link** parameter (Off, A–D; A by default; not in presets) in the top bar, with a
+  teal dot while a Track follows and a rose one when another ChordZimmer already leads the letter.
+- The link is POSIX shared memory (`core/engine/SharedLink.h`), one object per user, so it works
+  across plug-in binaries and processes; `core/engine/LinkHub.h` holds the layout: per letter, an
+  owner with a heartbeat (a leader silent for 1.5 s is replaced), the score (timeline, key, scale,
+  Play, Sync, Loop, Start bar) and the live chord in seqlocks, written lock-free from the audio
+  thread. `core/engine/TrackEngine.h` is the Track's engine.
+- `test_link` (claims, takeover, torn reads under a writer thread, two mappings of one name, and
+  a Track following `ChordEngine` under the fake host at every block size: Bass on the leader's
+  samples across loops, Melody with the leader going quiet, Fit to chord and key, keys, the leader
+  going, Link Off). The snapshot test links a ChordZimmer and a Track in one process (on a link of
+  its own) with three Track references; the editor references redrawn for the Link control.
+  `install.sh` builds and installs both, `run_validation.sh` validates both.
+
 ## 1.7.0 (2026-12-12): the melody lane
 
 - **Melody** (a button in the timeline's title row, saved with the plug-in, off at first) opens

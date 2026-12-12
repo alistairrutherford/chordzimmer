@@ -60,6 +60,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "../../Source/plugin/ChordZimmerProcessor.h"
 #include "../../Source/ui/ChordZimmerEditor.h"
+#include "../../Source/track/TrackEditor.h"
 #include "../../Source/core/model/ChordSets.h"
 #include <chrono>
 #include <iostream>
@@ -237,12 +238,8 @@ namespace
         return (double) differing / ((double) a.getWidth() * a.getHeight());
     }
 
-    void snapshot (ChordZimmerEditor& editor, const juce::String& name, const juce::File& fixtures, const juce::File& out, bool update,
-                   std::function<void()> beforeRender = {})
+    void snapshotOf (juce::Component& editor, const juce::String& name, const juce::File& fixtures, const juce::File& out, bool update)
     {
-        editor.refreshNow();
-        if (beforeRender)
-            beforeRender();
         const auto image = editor.createComponentSnapshot (editor.getLocalBounds(), true, 1.0f);
         const auto write = [&image] (const juce::File& f)
         {
@@ -266,6 +263,15 @@ namespace
         }
         const double d = difference (image, juce::ImageFileFormat::loadFrom (reference), 24);
         check (d <= 0.005, name + ": " + juce::String (d * 100.0, 3) + "% of pixels differ from the reference");
+    }
+
+    void snapshot (ChordZimmerEditor& editor, const juce::String& name, const juce::File& fixtures, const juce::File& out, bool update,
+                   std::function<void()> beforeRender = {})
+    {
+        editor.refreshNow();
+        if (beforeRender)
+            beforeRender();
+        snapshotOf (editor, name, fixtures, out, update);
     }
 
     std::unique_ptr<ChordZimmerEditor> openEditor (ChordZimmerProcessor& p)
@@ -1957,6 +1963,133 @@ static void testMelody (const juce::File& fixtures, const juce::File& out, bool 
     closeEditor (*p, editor);
 }
 
+//==============================================================================
+// 1.8: the link, ChordZimmer Track.
+
+static void testLink (const juce::File& fixtures, const juce::File& out, bool update)
+{
+    std::cout << "== the link and ChordZimmer Track ==\n";
+    LinkMemory mem;
+    mem.ready();
+    auto p = std::make_unique<ChordZimmerProcessor>();
+    auto t = std::make_unique<TrackProcessor>();
+    p->useLink (&mem);
+    t->useLink (&mem);
+    p->prepareToPlay (48000.0, 512);
+    t->prepareToPlay (48000.0, 512);
+    auto withTune = song();
+    withTune.melody = { { 0, 96, 72, 100 } };
+    p->setProgression (withTune);
+    PlayHead head;
+    p->setPlayHead (&head);
+    t->setPlayHead (&head);
+
+    const auto setT = [&t] (const char* id, float plain)
+    {
+        auto* param = t->state.getParameter (id);
+        param->setValueNotifyingHost (param->convertTo0to1 (plain));
+    };
+    juce::AudioBuffer<float> audio (2, 512);
+    std::vector<int> mainCh2, trackOns;
+    const auto run = [&] (int blocks)
+    {
+        for (int b = 0; b < blocks; ++b)
+        {
+            juce::MidiBuffer m, tm;
+            p->processBlock (audio, m);
+            t->processBlock (audio, tm);
+            for (const auto meta : m)
+                if (meta.getMessage().isNoteOn() && meta.getMessage().getChannel() == 2)
+                    mainCh2.push_back (meta.getMessage().getNoteNumber());
+            for (const auto meta : tm)
+                if (meta.getMessage().isNoteOn())
+                    trackOns.push_back (meta.getMessage().getNoteNumber());
+            head.advance (512, 48000.0);
+        }
+    };
+
+    auto editor = std::unique_ptr<ui::TrackEditor> (dynamic_cast<ui::TrackEditor*> (t->createEditor()));
+    head.playing = false;
+    run (2);
+    editor->refresh();
+    check (p->linkState.load() == 1 && p->linkFollowed.load() && editor->statusText().startsWith ("Following ChordZimmer on link A"),
+           "ChordZimmer leads link A; a Track on A follows it, and ChordZimmer sees it (" + editor->statusText() + ")");
+
+    int total = 0;
+    juce::StringArray missing;
+    for (auto* param : t->getParameters())
+        if (auto* withId = dynamic_cast<juce::AudioProcessorParameterWithID*> (param))
+        {
+            ++total;
+            if (editor->boundParameters().count (withId->paramID) == 0)
+                missing.add (withId->paramID);
+        }
+    check (total == trackparams::numParameters && missing.isEmpty(),
+           "the Track: " + juce::String (total) + " parameters, every one with a control" + (missing.isEmpty() ? juce::String() : ": not " + missing.joinIntoString (", ")));
+
+    // Melody (the default): the lane plays on the Track, not on ChordZimmer's channel 2.
+    set (*p, params::play, 1.0f);
+    head.playing = true;
+    head.ppq = 0.0;
+    mainCh2.clear();
+    trackOns.clear();
+    run (8);
+    editor->refresh();
+    juce::String got;
+    for (int n : trackOns)
+        got << n << " ";
+    check (trackOns == std::vector<int> { 72 } && mainCh2.empty() && editor->chordText() == "C" && editor->keyText() == "C Major",
+           "Melody: C5 on the Track and nothing on ChordZimmer's channel 2; the Track shows C, in C Major (" + got + "/ "
+               + juce::String ((int) mainCh2.size()) + " / " + editor->chordText() + " / " + editor->keyText() + ")");
+    snapshotOf (*editor, "track-melody", fixtures, out, update);
+
+    setT (trackparams::part, 1.0f);
+    setT (trackparams::rhythm, 1.0f);
+    head.ppq = 3.9;
+    trackOns.clear();
+    mainCh2.clear();
+    run (12);   // across the bar line into Am
+    editor->refresh();
+    check (! trackOns.empty() && trackOns.back() == 45 && editor->chordText() == "Am" && editor->isShowing (trackparams::rhythm)
+               && ! editor->isShowing (trackparams::octave),
+           "Bass, every beat: A1 under Am; Bass's controls shown (the melody goes back to ChordZimmer 1.5 s later)");
+    snapshotOf (*editor, "track-bass", fixtures, out, update);
+
+    setT (trackparams::link, 2.0f);
+    run (1);
+    editor->refresh();
+    check (editor->statusText() == "No ChordZimmer on link B: set Link to B on ChordZimmer" && editor->chordText().isEmpty(),
+           "Link B: no ChordZimmer leads it; the Track says so");
+    set (*p, params::link, 2.0f);
+    run (1);
+    editor->refresh();
+    check (editor->statusText().startsWith ("Following ChordZimmer on link B") && p->linkState.load() == 1, "ChordZimmer's Link B: followed again");
+    snapshotOf (*editor, "track-unlinked", fixtures, out, update);   // (linked again: the chord, in Bass)
+
+    // A second ChordZimmer on B: taken.
+    auto p2 = std::make_unique<ChordZimmerProcessor>();
+    p2->useLink (&mem);
+    p2->prepareToPlay (48000.0, 512);
+    set (*p2, params::link, 2.0f);
+    {
+        juce::MidiBuffer m;
+        p2->processBlock (audio, m);
+    }
+    check (p2->linkState.load() == 2 && p->linkState.load() == 1, "a second ChordZimmer on link B is told it's taken");
+
+    // Saved and restored.
+    juce::MemoryBlock saved;
+    t->getStateInformation (saved);
+    TrackProcessor restored;
+    restored.setStateInformation (saved.getData(), (int) saved.getSize());
+    check (restored.settings().link == 2 && restored.settings().part == TrackPart::Bass && restored.settings().rhythm == BassRhythm::Beats,
+           "the Track's settings save and restore (Link B, Bass, Beats)");
+
+    closeEditor (*t, editor);
+    p->setPlayHead (nullptr);
+    t->setPlayHead (nullptr);
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
@@ -1992,6 +2125,7 @@ int main (int argc, char** argv)
     testGuide (fixtures, out, update);
     testTwoKeys (fixtures, out, update);
     testMelody (fixtures, out, update);
+    testLink (fixtures, out, update);
 
     std::cout << (failures == 0 ? "\nsnapshot: all passed\n" : "\n*** snapshot: " + std::to_string (failures) + " failure(s)\n");
     return failures == 0 ? 0 : 1;

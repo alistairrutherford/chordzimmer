@@ -51,6 +51,7 @@ namespace chordzimmer
 
     ChordZimmerProcessor::~ChordZimmerProcessor()
     {
+        linkLeader.leave (linkMemory.load());
         stopTimer();
         uiState.removeListener (this);
     }
@@ -181,8 +182,13 @@ namespace chordzimmer
 
         if (workspaceForAudio.hasNew())
             engine.setWorkspace (workspaceForAudio.read());
+        bool timelineUpdated = false;
         if (timelineForAudio.hasNew())
+        {
             engine.setTimeline (timelineForAudio.read());
+            timelineUpdated = true;
+        }
+        settings.melody = ! melodyToTrack;   // 1.8: a Track plays it instead
         {
             const auto scope = previewFifo.read (previewFifo.getNumReady());
             for (int i = 0; i < scope.blockSize1; ++i) engine.queuePreview (previewRequests[(size_t) (scope.startIndex1 + i)]);
@@ -198,6 +204,7 @@ namespace chordzimmer
         playingChord.store (engine.getPlayingChord(), std::memory_order_relaxed);
         playhead.store (engine.getPlayhead(), std::memory_order_relaxed);
         recorder.record (transport, numSamples, output.begin(), output.size());
+        lead (settings, transport, timelineUpdated, bypassed);
 
         for (const auto& e : output)
             generated.addEvent (e.data, e.size, e.sample);
@@ -761,6 +768,52 @@ namespace chordzimmer
             return {};
         }
         return file;
+    }
+
+    // The link (1.8, LinkHub.h): this instance leads link A-D for ChordZimmer Track instances,
+    // publishing its score when it changes and what it sounds every block.
+    void ChordZimmerProcessor::lead (const EngineSettings& s, const Transport& t, bool timelineUpdated, bool bypassed) noexcept
+    {
+        bool changed = timelineUpdated;
+        if (timelineUpdated)
+            linkScore.timeline = engine.getTimeline();
+        const auto set = [&changed] (auto& field, auto value)
+        {
+            if (field != (std::decay_t<decltype (field)>) value)
+            {
+                field = (std::decay_t<decltype (field)>) value;
+                changed = true;
+            }
+        };
+        set (linkScore.key, s.key);
+        set (linkScore.scale, (int) s.scale);
+        set (linkScore.startBar, s.startBar);
+        set (linkScore.play, s.enabled && s.play ? 1 : 0);
+        set (linkScore.sync, (int) s.sync);
+        set (linkScore.loop, s.loop ? 1 : 0);
+
+        LinkLive live;
+        const auto& voices = engine.getVoices();
+        int lowest = -1;
+        for (int n = 0; n < 128; ++n)
+            if (voices.isSounding (n))
+            {
+                live.mask |= 1u << (n % 12);
+                if (lowest < 0)
+                    lowest = n;
+            }
+        live.lowest = (int8_t) (lowest >= 0 ? lowest % 12 : -1);
+        const int chord = engine.getPlayingChord();
+        const auto& tl = engine.getTimeline();
+        live.timelineChord = (int16_t) chord;
+        live.root = (int8_t) (chord >= 0 && chord < tl.count && live.mask != 0 ? ((tl.chords[(size_t) chord].root % 12) + 12) % 12 : -1);
+        live.hostPlaying = t.playing ? 1 : 0;
+        live.ppq = t.ppq;
+
+        const auto st = linkLeader.publish (linkMemory.load (std::memory_order_relaxed), bypassed ? 0 : snapshot.link(), SharedLink::nowMs(), linkScore, changed, live);
+        melodyToTrack = st.melodyTaken;
+        linkState.store (st.state == LinkLeader::State::Leading ? 1 : (st.state == LinkLeader::State::Taken ? 2 : 0), std::memory_order_relaxed);
+        linkFollowed.store (st.followed, std::memory_order_relaxed);
     }
 
     juce::AudioProcessorEditor* ChordZimmerProcessor::createEditor()

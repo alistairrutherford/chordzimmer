@@ -79,6 +79,19 @@ namespace chordzimmer
                 events[(size_t) j] = e;
             }
         }
+        // Stable by sample from event `first` on (what one stage appended; 1.8).
+        void sortBySampleFrom (int first) noexcept
+        {
+            for (int i = (first > 0 ? first : 0) + 1; i < count; ++i)
+            {
+                const MidiEvent e = events[(size_t) i];
+                int j = i;
+                for (; j > first && events[(size_t) j - 1].sample > e.sample; --j)
+                    events[(size_t) j] = events[(size_t) j - 1];
+                events[(size_t) j] = e;
+            }
+        }
+
         const MidiEvent& operator[] (int i) const noexcept { return events[(size_t) i]; }
         const MidiEvent* begin() const noexcept { return events.data(); }
         const MidiEvent* end() const noexcept { return events.data() + count; }

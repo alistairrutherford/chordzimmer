@@ -51,10 +51,16 @@ namespace chordzimmer::ui
         PresetBar presets;
         ExportHandle exportHandle;
 
+        ParamControl link;                    // 1.8: the link this instance leads (LinkHub.h)
+        juce::Rectangle<int> linkDot() const;   // teal: a Track follows; rose: another ChordZimmer leads it
+
     private:
+        ChordZimmerProcessor& processor;
         ParamControl enable;
         juce::TextButton keyboardButton { "Keys" }, guideButton { "Guide" };
         juce::Rectangle<int> nameArea;
+        int shownLink = -1;
+        bool shownFollowed = false;
     };
 
     // The transport bar's readout: the chord sounding (or the one selected), its numeral in the

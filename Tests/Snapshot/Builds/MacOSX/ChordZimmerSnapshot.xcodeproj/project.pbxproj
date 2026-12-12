@@ -25,6 +25,7 @@
 		39906990A29E540380507D13 /* include_juce_audio_devices.mm */ = {isa = PBXBuildFile; fileRef = C4474EB23687CACF266174C2; };
 		39B08CF2A5C1409055531534 /* DiscRecording.framework */ = {isa = PBXBuildFile; fileRef = E1EA9067EE158A51180EFD81; };
 		3B152ED682F0167A9E9C8A66 /* include_juce_audio_processors_headless_ara.cpp */ = {isa = PBXBuildFile; fileRef = E76EBDA864041F7E08E11708; };
+		42A458CB5A5A9F7EF8CE7996 /* TrackEditor.cpp */ = {isa = PBXBuildFile; fileRef = 6E94C129A41FD6D159653DB8; };
 		4638EA9C0221D887F997DCE5 /* include_juce_core_CompilationTime.cpp */ = {isa = PBXBuildFile; fileRef = 3C6B981FD0F214FC6DD9909A; };
 		4B9AF69B4B5974729AFA60FE /* RecentFilesMenuTemplate.nib */ = {isa = PBXBuildFile; fileRef = 43EE9DCC49A09DDE55E7EB89; };
 		4BCE786BB8E4E1CB200B274D /* QuartzCore.framework */ = {isa = PBXBuildFile; fileRef = E59D919E14ED9F41F6E91898; };
@@ -36,6 +37,7 @@
 		72A60B48DAFBAC7B85E7B464 /* Parameters.cpp */ = {isa = PBXBuildFile; fileRef = 65275C0BAFFA1A76867ABF2A; };
 		76872A9090591229476CEA33 /* PresetBar.cpp */ = {isa = PBXBuildFile; fileRef = 0FE4C2A5608E97EB2E9EA941; };
 		7C3F7D564E10720455D503DE /* PresetManager.cpp */ = {isa = PBXBuildFile; fileRef = 8CE98E7642F7FD57E34E0DF0; };
+		84DEC3E47F956094E49D5F00 /* TrackProcessor.cpp */ = {isa = PBXBuildFile; fileRef = 5B23BC45921882C972BE3410; };
 		919BEF97DD76471DAF2F53FB /* include_juce_gui_basics_2.cpp */ = {isa = PBXBuildFile; fileRef = A45E5B616A43C4FB9118285F; };
 		91C79B5D24A22E239D165D16 /* CoreMIDI.framework */ = {isa = PBXBuildFile; fileRef = 786285F456206FE4CF0FCAC1; };
 		95BBBFAF2FFA4262BED6B981 /* Panels.cpp */ = {isa = PBXBuildFile; fileRef = A93FDEC21A762189E893D338; };
@@ -86,6 +88,7 @@
 		4D83774DB7DA495294E7FC3C /* include_juce_gui_basics_4.cpp */ /* include_juce_gui_basics_4.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = include_juce_gui_basics_4.cpp; path = ../../JuceLibraryCode/include_juce_gui_basics_4.cpp; sourceTree = SOURCE_ROOT; };
 		524844920EDA8A944A80C5D5 /* include_juce_gui_basics.mm */ /* include_juce_gui_basics.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = include_juce_gui_basics.mm; path = ../../JuceLibraryCode/include_juce_gui_basics.mm; sourceTree = SOURCE_ROOT; };
 		553B64C972C2A47C71EB24C6 /* include_juce_audio_processors_headless_lv2_libs.cpp */ /* include_juce_audio_processors_headless_lv2_libs.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = include_juce_audio_processors_headless_lv2_libs.cpp; path = ../../JuceLibraryCode/include_juce_audio_processors_headless_lv2_libs.cpp; sourceTree = SOURCE_ROOT; };
+		5B23BC45921882C972BE3410 /* TrackProcessor.cpp */ /* TrackProcessor.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = TrackProcessor.cpp; path = ../../../../Source/track/TrackProcessor.cpp; sourceTree = SOURCE_ROOT; };
 		5EA777F59A452ABBC318226C /* include_juce_audio_processors_headless.mm */ /* include_juce_audio_processors_headless.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = include_juce_audio_processors_headless.mm; path = ../../JuceLibraryCode/include_juce_audio_processors_headless.mm; sourceTree = SOURCE_ROOT; };
 		62AD462895AB83B18024E0A4 /* SpaceGrotesk-Bold.ttf */ /* SpaceGrotesk-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file.ttf; name = "SpaceGrotesk-Bold.ttf"; path = "../../../../Resources/Fonts/SpaceGrotesk-Bold.ttf"; sourceTree = SOURCE_ROOT; };
 		65275C0BAFFA1A76867ABF2A /* Parameters.cpp */ /* Parameters.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = Parameters.cpp; path = ../../../../Source/plugin/Parameters.cpp; sourceTree = SOURCE_ROOT; };
@@ -94,6 +97,7 @@
 		6A888347F188437A0C16F5C1 /* Theme.cpp */ /* Theme.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = Theme.cpp; path = ../../../../Source/ui/Theme.cpp; sourceTree = SOURCE_ROOT; };
 		6BDE8E0CF570A8AA21E63745 /* ChordZimmerProcessor.cpp */ /* ChordZimmerProcessor.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = ChordZimmerProcessor.cpp; path = ../../../../Source/plugin/ChordZimmerProcessor.cpp; sourceTree = SOURCE_ROOT; };
 		6E08A9664EE933CFC5ABC344 /* Metal.framework */ /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
+		6E94C129A41FD6D159653DB8 /* TrackEditor.cpp */ /* TrackEditor.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = TrackEditor.cpp; path = ../../../../Source/track/TrackEditor.cpp; sourceTree = SOURCE_ROOT; };
 		779EC534B53DA6DCF54637FB /* include_juce_gui_extra.mm */ /* include_juce_gui_extra.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = include_juce_gui_extra.mm; path = ../../JuceLibraryCode/include_juce_gui_extra.mm; sourceTree = SOURCE_ROOT; };
 		786285F456206FE4CF0FCAC1 /* CoreMIDI.framework */ /* CoreMIDI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreMIDI.framework; path = System/Library/Frameworks/CoreMIDI.framework; sourceTree = SDKROOT; };
 		78D50AB9F069CCEECDF555F1 /* juce_audio_devices */ /* juce_audio_devices */ = {isa = PBXFileReference; lastKnownFileType = folder; name = juce_audio_devices; path = /Users/alistairrutherford/Development/JUCE/modules/juce_audio_devices; sourceTree = "<absolute>"; };
@@ -222,6 +226,8 @@
 				2AA0BCC827464ADAD912958D,
 				0A6C87B4B2EC9B90AB86BA8F,
 				65921BD37B374839BB6ABB93,
+				5B23BC45921882C972BE3410,
+				6E94C129A41FD6D159653DB8,
 			);
 			name = Source;
 			sourceTree = "<group>";
@@ -387,6 +393,8 @@
 				20FB574C434CDC554E4A4D9A,
 				BE8F6C2A02B7BB7EB831675A,
 				0686E6E63C14ADBB47C6B430,
+				84DEC3E47F956094E49D5F00,
+				42A458CB5A5A9F7EF8CE7996,
 				C23FABB1A8CD0327D0AC2763,
 				CABE9BB91EC7EBF241AC2101,
 				39906990A29E540380507D13,

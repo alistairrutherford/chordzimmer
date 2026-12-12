@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<JUCERPROJECT id="CztkPj" name="ChordZimmerTrack" projectType="audioplug" useAppConfig="0"
+              addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1" version="1.8.0"
+              companyName="Alistair Rutherford" companyWebsite="https://github.com/alistairrutherford/chordzimmer"
+              bundleIdentifier="com.alistairrutherford.chordzimmertrack"
+              pluginFormats="buildVST3" pluginCharacteristicsValue="pluginIsSynth,pluginWantsMidiIn,pluginProducesMidiOut"
+              pluginName="ChordZimmer Track" pluginDesc="A companion to ChordZimmer for melody and bass tracks: it follows the chords of ChordZimmer and plays its melody lane, a bassline, or what you play fitted to the chord"
+              pluginManufacturer="Alistair Rutherford" pluginManufacturerCode="ARut"
+              pluginCode="Cztk" pluginVST3Category="Instrument,Tools"
+              cppLanguageStandard="17">
+  <MAINGROUP id="ctMain" name="ChordZimmerTrack">
+    <GROUP id="ctSrc0" name="Source">
+      <GROUP id="ctGrp1" name="core/engine">
+        <FILE id="ctF001" name="LinkHub.h" compile="0" resource="0" file="Source/core/engine/LinkHub.h"/>
+        <FILE id="ctF002" name="SharedLink.h" compile="0" resource="0" file="Source/core/engine/SharedLink.h"/>
+        <FILE id="ctF003" name="TrackEngine.h" compile="0" resource="0" file="Source/core/engine/TrackEngine.h"/>
+      </GROUP>
+      <GROUP id="ctGrp2" name="track">
+        <FILE id="ctF101" name="TrackProcessor.h" compile="0" resource="0" file="Source/track/TrackProcessor.h"/>
+        <FILE id="ctF102" name="TrackProcessor.cpp" compile="1" resource="0" file="Source/track/TrackProcessor.cpp"/>
+        <FILE id="ctF103" name="TrackEditor.h" compile="0" resource="0" file="Source/track/TrackEditor.h"/>
+        <FILE id="ctF104" name="TrackEditor.cpp" compile="1" resource="0" file="Source/track/TrackEditor.cpp"/>
+        <FILE id="ctF105" name="TrackEntry.cpp" compile="1" resource="0" file="Source/track/TrackEntry.cpp"/>
+      </GROUP>
+      <GROUP id="ctGrp3" name="ui">
+        <FILE id="ctF201" name="Theme.h" compile="0" resource="0" file="Source/ui/Theme.h"/>
+        <FILE id="ctF202" name="Theme.cpp" compile="1" resource="0" file="Source/ui/Theme.cpp"/>
+        <FILE id="ctF203" name="ParamControl.h" compile="0" resource="0" file="Source/ui/ParamControl.h"/>
+        <FILE id="ctF204" name="ParamControl.cpp" compile="1" resource="0" file="Source/ui/ParamControl.cpp"/>
+      </GROUP>
+    </GROUP>
+    <GROUP id="czRes0" name="Resources">
+      <GROUP id="czRes1" name="Fonts">
+        <FILE id="czFn01" name="Inter-Regular.ttf" compile="0" resource="1" file="Resources/Fonts/Inter-Regular.ttf"/>
+        <FILE id="czFn02" name="Inter-SemiBold.ttf" compile="0" resource="1" file="Resources/Fonts/Inter-SemiBold.ttf"/>
+        <FILE id="czFn03" name="SpaceGrotesk-Medium.ttf" compile="0" resource="1" file="Resources/Fonts/SpaceGrotesk-Medium.ttf"/>
+        <FILE id="czFn04" name="SpaceGrotesk-Bold.ttf" compile="0" resource="1" file="Resources/Fonts/SpaceGrotesk-Bold.ttf"/>
+      </GROUP>
+    </GROUP>
+  </MAINGROUP>
+  <MODULES>
+    <MODULE id="juce_audio_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_audio_devices" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_audio_formats" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_audio_plugin_client" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_audio_processors" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_audio_processors_headless" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_audio_utils" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_core" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_data_structures" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_events" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_graphics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_gui_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_gui_extra" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+  </MODULES>
+  <JUCEOPTIONS JUCE_STRICT_REFCOUNTEDPOINTER="1" JUCE_VST3_CAN_REPLACE_VST2="0" JUCE_WEB_BROWSER="0"
+               JUCE_USE_CURL="0"/>
+  <EXPORTFORMATS>
+    <XCODE_MAC targetFolder="Builds/MacOSXTrack">
+      <CONFIGURATIONS>
+        <CONFIGURATION isDebug="1" name="Debug" targetName="ChordZimmer Track" macOSDeploymentTarget="12.0" osxArchitecture="Standard"/>
+        <CONFIGURATION isDebug="0" name="Release" targetName="ChordZimmer Track" macOSDeploymentTarget="12.0" osxArchitecture="Standard"/>
+      </CONFIGURATIONS>
+      <MODULEPATHS>
+        <MODULEPATH id="juce_audio_basics" path="/Users/alistairrutherford/Development/JUCE/modules"/>
+        <MODULEPATH id="juce_audio_devices" path="/Users/alistairrutherford/Development/JUCE/modules"/>
+        <MODULEPATH id="juce_audio_formats" path="/Users/alistairrutherford/Development/JUCE/modules"/>
+        <MODULEPATH id="juce_audio_plugin_client" path="/Users/alistairrutherford/Development/JUCE/modules"/>
+        <MODULEPATH id="juce_audio_processors" path="/Users/alistairrutherford/Development/JUCE/modules"/>
+        <MODULEPATH id="juce_audio_processors_headless" path="/Users/alistairrutherford/Development/JUCE/modules"/>
+        <MODULEPATH id="juce_audio_utils" path="/Users/alistairrutherford/Development/JUCE/modules"/>
+        <MODULEPATH id="juce_core" path="/Users/alistairrutherford/Development/JUCE/modules"/>
+        <MODULEPATH id="juce_data_structures" path="/Users/alistairrutherford/Development/JUCE/modules"/>
+        <MODULEPATH id="juce_events" path="/Users/alistairrutherford/Development/JUCE/modules"/>
+        <MODULEPATH id="juce_graphics" path="/Users/alistairrutherford/Development/JUCE/modules"/>
+        <MODULEPATH id="juce_gui_basics" path="/Users/alistairrutherford/Development/JUCE/modules"/>
+        <MODULEPATH id="juce_gui_extra" path="/Users/alistairrutherford/Development/JUCE/modules"/>
+      </MODULEPATHS>
+    </XCODE_MAC>
+  </EXPORTFORMATS>
+</JUCERPROJECT>

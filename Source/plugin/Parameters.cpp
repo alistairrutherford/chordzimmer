@@ -64,7 +64,7 @@ namespace chordzimmer::params
 
     bool isPresetParameter (const juce::String& paramId)
     {
-        for (const char* excluded : { enable, testPattern, keyOctave, analyse, detect, play, testWorkspace, syncMode, loop, startBar, listen })
+        for (const char* excluded : { enable, testPattern, keyOctave, analyse, detect, play, testWorkspace, syncMode, loop, startBar, listen, link })
             if (paramId == excluded)
                 return false;
         return true;
@@ -146,6 +146,10 @@ namespace chordzimmer::params
 
         // ChordZimmer Phase 5: Listen (NoteCollector.h). Appended, never reordered.
         layout.add (std::make_unique<AudioParameterBool> (id (listen), "Listen", false));
+
+        // 1.8: Link (LinkHub.h). Appended, never reordered.
+        layout.add (std::make_unique<AudioParameterChoice> (id (link), "Link",
+                                                            names (numLinkGroups + 1, [] (int i) { return linkName (i); }), 1));
         return layout;
     }
 
@@ -167,6 +171,7 @@ namespace chordzimmer::params
           loopParam (state.getRawParameterValue (params::loop)),
           startBarParam (state.getRawParameterValue (params::startBar)),
           listenParam (state.getRawParameterValue (params::listen)),
+          linkParam (state.getRawParameterValue (params::link)),
           fxStack (state.getRawParameterValue (params::stack)),
           fxStrum (state.getRawParameterValue (params::strum)),
           fxStrumRate (state.getRawParameterValue (params::strumRate)),
@@ -179,7 +184,7 @@ namespace chordzimmer::params
           fxBass (state.getRawParameterValue (params::bass))
     {
         jassert (enable && keyParam && scale && group && chordOctave && testPattern && progression && keyOctaveParam && analyseParam
-                 && playParam && patternParam && testWorkspaceParam && detectParam && syncModeParam && loopParam && startBarParam && listenParam);
+                 && playParam && patternParam && testWorkspaceParam && detectParam && syncModeParam && loopParam && startBarParam && listenParam && linkParam);
         jassert (fxStack && fxStrum && fxStrumRate && fxVelocity && fxVelocityPeak && fxVelocityRange && fxHold && fxVoiceLeading
                  && fxVoicing && fxBass);
     }
@@ -215,6 +220,7 @@ namespace chordzimmer::params
 
     bool Snapshot::testWorkspace() const noexcept { return on (testWorkspaceParam); }
     bool Snapshot::listening() const noexcept { return on (listenParam); }
+    int Snapshot::link() const noexcept { return choice (linkParam, numLinkGroups + 1); }
 
     int Snapshot::key() const noexcept { return juce::jlimit (0, numKeys - 1, whole (keyParam)); }
 

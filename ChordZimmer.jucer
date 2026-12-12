@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <JUCERPROJECT id="CzimPj" name="ChordZimmer" projectType="audioplug" useAppConfig="0"
-              addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1" version="1.7.0"
+              addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1" version="1.8.0"
               companyName="Alistair Rutherford" companyWebsite="https://github.com/alistairrutherford/chordzimmer"
               bundleIdentifier="com.alistairrutherford.chordzimmer"
               pluginFormats="buildVST3,buildStandalone" pluginCharacteristicsValue="pluginIsSynth,pluginWantsMidiIn,pluginProducesMidiOut"
@@ -47,6 +47,8 @@
         <FILE id="csF035" name="VelocityAlgorithm.h" compile="0" resource="0" file="Source/core/engine/VelocityAlgorithm.h"/>
         <FILE id="csF036" name="Hold.h" compile="0" resource="0" file="Source/core/engine/Hold.h"/>
         <FILE id="csF037" name="ChordFx.h" compile="0" resource="0" file="Source/core/engine/ChordFx.h"/>
+        <FILE id="czF801" name="LinkHub.h" compile="0" resource="0" file="Source/core/engine/LinkHub.h"/>
+        <FILE id="czF802" name="SharedLink.h" compile="0" resource="0" file="Source/core/engine/SharedLink.h"/>
       </GROUP>
       <GROUP id="cmGrp1" name="core/model">
         <FILE id="cmF002" name="Workspace.h" compile="0" resource="0" file="Source/core/model/Workspace.h"/>

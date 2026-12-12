@@ -24,6 +24,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "../core/engine/ChordEngine.h"
 #include "../core/engine/SnapshotExchange.h"
+#include "../core/engine/SharedLink.h"
 #include "../core/midiio/ExportRecorder.h"
 #include "../core/model/Progression.h"
 #include "../core/model/UndoList.h"
@@ -252,6 +253,11 @@ namespace chordzimmer
         std::atomic<int> soundingNotes { 0 };
         std::atomic<bool> transportPlaying { false };
         std::atomic<int> playingPattern { 0 }, playingSlot { -1 };   // the workspace pattern playing: none since Phase 3
+        // The link (1.8, LinkHub.h): 0 Off, 1 leading, 2 taken by another ChordZimmer; and
+        // whether a ChordZimmer Track follows (for the editor).
+        void useLink (LinkMemory* mem) noexcept { linkLeader.leave (linkMemory.load()); linkMemory.store (mem); }   // tests: a private link
+        std::atomic<int> linkState { 0 };
+        std::atomic<bool> linkFollowed { false };
         std::atomic<int> playingChord { -1 };                          // the timeline chord sounding (an index in order), or -1
         std::atomic<double> playhead { -1.0 };                         // the timeline position (beats), or -1 when not playing
         std::atomic<double> hostBpm { 120.0 };                        // the host's last tempo and meter
@@ -259,6 +265,13 @@ namespace chordzimmer
         std::atomic<uint64_t> keyGuess { KeyGuess().pack() };
 
     private:
+        // The link (1.8): the shared memory, this instance's leader side and what it publishes.
+        std::atomic<LinkMemory*> linkMemory { SharedLink::process() };
+        LinkLeader linkLeader { (uint64_t) juce::Random::getSystemRandom().nextInt64() | 1u };
+        LinkScore linkScore;
+        bool melodyToTrack = false;       // a Track plays the melody lane (the last block's word)
+        void lead (const EngineSettings&, const Transport&, bool timelineUpdated, bool bypassed) noexcept;
+
         using NoteBits = std::array<std::atomic<uint64_t>, 2>;
         static bool testBit (const NoteBits& b, int note) noexcept
         {

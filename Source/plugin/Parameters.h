@@ -9,6 +9,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "../core/engine/ChordEngine.h"
+#include "../core/engine/LinkHub.h"
 
 namespace chordzimmer::params
 {
@@ -87,7 +88,11 @@ namespace chordzimmer::params
     // restoration, since a restore then kept whatever value Listen had).
     inline constexpr const char* listen        = "listen";
 
-    constexpr int numParameters = 27;
+    // Link (appended, 1.8; LinkHub.h): Off, A-D, the link this instance leads for ChordZimmer
+    // Track instances. Not in presets: it's how the set is wired, like Enable.
+    inline constexpr const char* link          = "link";
+
+    constexpr int numParameters = 28;
 
     // A Chordism preset's tree, made ChordZimmer's: the Progression value becomes a choice
     // (Chordism's Custom: Diatonic). The other kept values mean the same.
@@ -114,6 +119,7 @@ namespace chordzimmer::params
         DetectMode detectMode() const noexcept;
         bool testWorkspace() const noexcept;
         bool listening() const noexcept;          // Listen (Phase 5)
+        int link() const noexcept;                // Link (1.8): 0 Off, 1-4 A-D
 
     private:
         std::atomic<float>* enable;
@@ -133,6 +139,7 @@ namespace chordzimmer::params
         std::atomic<float>* loopParam;
         std::atomic<float>* startBarParam;
         std::atomic<float>* listenParam;
+        std::atomic<float>* linkParam;
 
         std::atomic<float>* fxStack;
         std::atomic<float>* fxStrum;

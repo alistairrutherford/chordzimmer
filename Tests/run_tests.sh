@@ -57,6 +57,7 @@ compile_and_run test_next
 compile_and_run test_guide
 compile_and_run test_twokeys
 compile_and_run test_melody
+compile_and_run test_link
 
 echo ""
 echo "All test binaries passed."

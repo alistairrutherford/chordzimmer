@@ -83,6 +83,7 @@ namespace chordzimmer
         int pattern = 0;                  // Pattern: A-D (the editor's slot preview)
         int outputChannel = 0;            // 0..15
         ChordFxSettings fx;
+        bool melody = true;               // 1.8: the melody lane plays here (off while a ChordZimmer Track plays it)
 
         // Analyse, Detect or Listen: the input passes through and is listened to; no chords play.
         bool listening() const noexcept { return analysing || capturing || collecting; }
@@ -200,7 +201,10 @@ namespace chordzimmer
                 triggers.clear();
                 playOn = s.enabled && s.play && ! s.listening();
                 player.generate (PlayerSettings { playOn, s.sync, s.loop, s.startBar }, timeline, clock, seg, g.end - g.start, triggers, g.start);
-                melody.generate (player, timeline, clock.samplesPerQuarter(), g.start, g.end, melodyOut);   // 1.7: channel 2, no effects
+                if (s.melody)
+                    melody.generate (player, timeline, clock.samplesPerQuarter(), g.start, g.end, melodyOut);   // 1.7: channel 2, no effects
+                else if (seg == 0)
+                    melody.releaseAll (g.start, melodyOut);   // 1.8: a Track plays it
                 if (previewEnd >= 0 && previewEnd < clock.blockStart() + g.end)
                 {
                     const auto at = previewEnd - clock.blockStart();
