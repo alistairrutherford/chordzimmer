@@ -7,7 +7,7 @@ key; **borrowing** around the circle of fifths and from parallel modes; a sectio
 MIDI clips. It makes no sound itself: it sends MIDI to an instrument on another track.
 It's a fork of [ChordMonkey](../chordmonkey). The plan and its status are in [PLAN.md](PLAN.md).
 
-**Version 1.9.0** (2026-12-12: the piano roll; 1.8.0 added ChordZimmer Track, a linked companion plug-in; 1.7.0 added the melody lane; 1.6.0 added the two-key palette; 1.5.0 added the guide keyboard; 1.4.0 added Relations lenses; 1.3.0 added the next slot; 1.2.1 made the playing chord stand out; 1.2.0 added Follow; 1.1.0 tuned the MIDI import on real files; 1.0.0 finished PLAN.md's phases). What changed:
+**Version 1.10.0** (2026-12-12: "why" explanations; 1.9.0 added the piano roll; 1.8.0 added ChordZimmer Track, a linked companion plug-in; 1.7.0 added the melody lane; 1.6.0 added the two-key palette; 1.5.0 added the guide keyboard; 1.4.0 added Relations lenses; 1.3.0 added the next slot; 1.2.1 made the playing chord stand out; 1.2.0 added Follow; 1.1.0 tuned the MIDI import on real files; 1.0.0 finished PLAN.md's phases). What changed:
 [CHANGELOG.md](CHANGELOG.md).
 
 ![The ChordZimmer editor in the Night Studio theme](docs/editor.png)
@@ -40,7 +40,10 @@ It's a fork of [ChordMonkey](../chordmonkey). The plan and its status are in [PL
   usual follow-ups. The **lens** beside it (1.4) changes what lights: **Function** (the above),
   **Smooth** (chords whose notes move 3 semitones or fewer in all, with P, L and R between
   triads) or **Bold** (borrowed chords, chromatic mediants, bII, the tritone). Next ▸ and the
-  timeline's *Replace with ▸* follow the lens.
+  timeline's *Replace with ▸* follow the lens. **Why** (1.10): point at a chord while Relations
+  is on and the Info View starts with why it lights (or doesn't): "G7 is V7, the dominant of C:
+  its B leads up to C, its F falls to E"; in Smooth the voices that move, in Bold where it's
+  borrowed from or what makes it a contrast. Point at a Next ▸ chip for why it follows.
 - **Follow** (the palette's title row, a tick box): the chord playing, from the timeline or a
   keyboard, is brought into view: the palette scrolls to its row, and steps round the circle of
   fifths to its key when it's borrowed. Once each time the chord changes, so ◀ ▶ stay yours

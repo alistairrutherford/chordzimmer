@@ -49,11 +49,11 @@ namespace chordzimmer::ui
               "Sections of chords: drag to move (Alt: copy) or resize, Shift-click selects more, right-click for more. The dashed chord at the end suggests the next: double-click adds it." },
 
             // ---- The palette -----------------------------------------------------------------
-            { "ui.relations", "Relations", "Shows how each chord relates to the one last clicked or selected: its function (V/vi, IV, rel, sub), notes in common (dots), voices' moves." },
+            { "ui.relations", "Relations", "Shows how each chord relates to the one last clicked or selected: function (V/vi, IV, rel, sub), notes in common (dots), voices' moves. Point at a chord to see why." },
             { "ui.twoKeys", "2 Keys", "Shows a second band under the palette: its key in another mode (the parallel one at first), row under row, so you can borrow without switching." },
             { "ui.secondKey", "Second key", "The second band's key and mode. Click for the modes: Parallel (minor under major, major under minor) or any scale." },
             { "ui.relationsLens", "Lens", "Which relations light: Function (V, IV, rel, sub), Smooth (fewest semitones moving; P, L, R) or Bold (borrowed, mediants, bII, tritone). Next and Replace with follow it." },
-            { "display.next", "Next", "Five chords to follow the one last clicked or selected, in the lens chosen. Click to hear, double-click to add at the marker." },
+            { "display.next", "Next", "Five chords to follow the one last clicked or selected, in the lens chosen; point at one to see why. Click to hear, double-click to add at the marker." },
             { "display.palette", "Palette",
               "The chords of the palette's key by degree and complexity. Filled: in the home key; ring: not. Click to hear, drag to the timeline." },
 

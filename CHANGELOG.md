@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.10.0 (2026-12-12): why
+
+- **Why**: while Relations is on, pointing at a palette chord puts one line before its notes in
+  the Info View, saying why it is lit against the focus, or why not, in the lens:
+  - **Function**: the dominant ("G7 is V7, the dominant of C: its B leads up to C, its F falls to
+    E"; secondary ones as V7/vi), the subdominant (the plagal close; in minor, "its Ab falls a
+    semitone to G"), the relative (the notes and key signature shared), the tritone sub (the
+    dominant's tritone, the root a semitone above), else the notes in common.
+  - **Smooth**: the voices that move ("C is Am's relative (R): only A moves down a tone to G"),
+    voices added or dropped, or how far past 3 semitones.
+  - **Bold**: the mode a chord is borrowed from and the notes the home key hasn't, or what makes
+    it a chromatic mediant, bII or tritone away.
+- Pointing at a **Next ▸** chip says why it is suggested: the usual move between the two degrees
+  and the root's motion ("vi → ii is a usual move in C major: the root falls a 5th…"), a
+  secondary dominant resolving, a borrowed chord going home; Smooth: the voices' moves.
+- Notes are spelled in each chord's own key (E7's leading note is G#, C#7's 3rd E#), its altered
+  tones by interval (Edim's 5th is Bb, C+'s G#); a shared tritone as the focus has it.
+- `core/model/Why.h` (`whyRelated`, `whyNext`, JUCE-free) with `test_why` (hand-worked lines in
+  each lens, then every cell and Next chip of 16 home keys and scales in all three lenses, over
+  24,000 lines, each a sentence of at most 200 characters). The snapshot test points at cells and
+  a chip and reads the Info View; a new `editor-why` reference.
+
 ## 1.9.0 (2026-12-12): the piano roll
 
 - The melody lane becomes a **piano roll** (`ui/PianoRoll.cpp`). Its height (76–420 px, 140 at

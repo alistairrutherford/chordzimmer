@@ -27,6 +27,10 @@
 // semitones of voice leading light, P/L/R tags) or Bold (borrowed "mix", chromatic mediants
 // "med", "bII", "tt"); Next ▸ follows the lens, and so does the timeline's Replace with ▸.
 //
+// Why (1.10, Why.h): while Relations is on, a hovered cell's Info View text starts with one line
+// saying why it is lit (or isn't) against the focus, in the lens; a hovered Next ▸ chip says why
+// it is suggested.
+//
 // Two keys (1.6, TwoKeys.h), the 2 Keys button over the row labels: a second band under the
 // first, the palette's key in another mode (the parallel one at first; its label's menu picks
 // any), the same rows column under column, scrolled together. Its cells do all the first's do;
@@ -38,12 +42,13 @@
 #include "../core/theory/CircleOfFifths.h"
 #include "../core/theory/PaletteBuilder.h"
 #include "../core/theory/TwoKeys.h"
-#include "../core/model/Relations.h"
+#include "../core/model/Why.h"
 
 namespace chordzimmer::ui
 {
     // Next ▸: the focus's suggested follow-ups as small chips.
-    class NextStrip : public juce::Component
+    class NextStrip : public juce::Component,
+                      public juce::SettableTooltipClient
     {
     public:
         NextStrip();
@@ -55,11 +60,17 @@ namespace chordzimmer::ui
         void mouseDown (const juce::MouseEvent&) override;
         void mouseUp (const juce::MouseEvent&) override;
         void mouseDoubleClick (const juce::MouseEvent&) override;
+        void mouseMove (const juce::MouseEvent&) override;
+        void mouseExit (const juce::MouseEvent&) override;
         std::function<void (const ProgressionChord&)> onPreview, onAdd;
         std::function<void()> onEndPreview;
+        std::function<juce::String (const PaletteCell&)> explain;   // why a chip is suggested (1.10)
+        juce::String describe (int chip) const;
+        void refreshTip();
 
     private:
         std::vector<PaletteCell> chords;
+        int hoveredChip = -1;
     };
 
     // The second band's label: its key and mode, and a menu of modes on a click.
@@ -102,7 +113,7 @@ namespace chordzimmer::ui
 
         // Chord Relations (Phase 6): the focus (its numeral in the home key, and whether it is the
         // home tonic); the relations shown while the toggle is on.
-        void setFocus (const ChordId&, const std::string& numeral, bool tonic);
+        void setFocus (const ChordId&, const std::string& numeral, bool tonic, const std::string& name = {});
         const ChordId& getFocus() const noexcept { return focus; }
         bool relationsShown() const noexcept { return relationsButton.getToggleState(); }
         void showRelations (bool);
@@ -177,6 +188,7 @@ namespace chordzimmer::ui
         void endPreview();
         void showMenu (CellRef);
         void updateRelations();
+        WhyContext whyContext() const;
         void showLensMenu();
 
         ChordZimmerProcessor& processor;
@@ -194,7 +206,7 @@ namespace chordzimmer::ui
         std::array<std::array<int8_t, numPaletteColumns>, numTierVariants> ranks {};
         bool matchActive = false;
         ChordId focus;
-        std::string focusNumeral;
+        std::string focusNumeral, focusName;
         bool focusTonic = false;
         RelationLens lens = RelationLens::Function;
         std::array<std::array<Relation, numPaletteColumns>, numTierVariants> relations {}, relations2 {};

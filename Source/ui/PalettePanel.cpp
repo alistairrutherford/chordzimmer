@@ -28,7 +28,34 @@ namespace chordzimmer::ui
         if (same)
             return;
         chords = c;
+        refreshTip();
         repaint();
+    }
+
+    juce::String NextStrip::describe (int i) const
+    {
+        if (i < 0 || i >= (int) chords.size())
+            return {};
+        const auto& c = chords[(size_t) i];
+        const auto why = explain ? explain (c) : juce::String();
+        return (why.isNotEmpty() ? why + " " : juce::String()) + "Click to hear " + juce::String::fromUTF8 (c.name.c_str()) + ", double-click to add it at the marker.";
+    }
+
+    void NextStrip::refreshTip() { setTooltip (describe (hoveredChip)); }
+
+    void NextStrip::mouseMove (const juce::MouseEvent& e)
+    {
+        const int i = chipAt (e.position);
+        if (i == hoveredChip)
+            return;
+        hoveredChip = i;
+        refreshTip();
+    }
+
+    void NextStrip::mouseExit (const juce::MouseEvent&)
+    {
+        hoveredChip = -1;
+        refreshTip();
     }
 
     juce::Rectangle<float> NextStrip::chipBounds (int i) const
@@ -138,6 +165,10 @@ namespace chordzimmer::ui
         next.onPreview = [this] (const ProgressionChord& c) { processor.previewChord (c); };
         next.onEndPreview = [this] { processor.endPreview(); };
         next.onAdd = [this] (const ProgressionChord& c) { if (onAdd) onAdd (c); };
+        next.explain = [this] (const PaletteCell& c)
+        {
+            return juce::String::fromUTF8 (whyNext (lens, { focus, focusName, focusNumeral }, { ChordId::of (c), c.name, c.numeral }, whyContext()).c_str());
+        };
         addChildComponent (next);
         twoKeysButton.setComponentID ("ui.twoKeys");
         twoKeysButton.setClickingTogglesState (true);
@@ -197,13 +228,14 @@ namespace chordzimmer::ui
         repaint();
     }
 
-    void PalettePanel::setFocus (const ChordId& f, const std::string& numeral, bool tonic)
+    void PalettePanel::setFocus (const ChordId& f, const std::string& numeral, bool tonic, const std::string& name)
     {
-        if (f == focus && numeral == focusNumeral && tonic == focusTonic)
+        if (f == focus && numeral == focusNumeral && tonic == focusTonic && name == focusName)
             return;
         focus = f;
         focusNumeral = numeral;
         focusTonic = tonic;
+        focusName = name;
         updateRelations();
         repaint();
     }
@@ -212,6 +244,7 @@ namespace chordzimmer::ui
     {
         relationsButton.setToggleState (shown, juce::dontSendNotification);
         next.setVisible (shown);
+        setTooltip (describe (hovered));
         repaint();
     }
 
@@ -220,6 +253,8 @@ namespace chordzimmer::ui
         relations = paletteRelations (grid, focus, focusNumeral, focusTonic, lens);
         relations2 = twoKeys ? paletteRelations (grid2, focus, focusNumeral, focusTonic, lens) : decltype (relations2) {};
         next.setChords (nextChords (focus, context.homeKey, context.homeScale, 5, lens));
+        next.refreshTip();
+        setTooltip (describe (hovered));
     }
 
     void PalettePanel::setTwoKeys (bool on, int c)
@@ -412,9 +447,25 @@ namespace chordzimmer::ui
         for (int pc = 0; pc < 12; ++pc)
             if ((c->outOfKey >> pc) & 1u)
                 out << (out.isEmpty() ? "" : " ") << sp.name (pc);
-        return juce::String::fromUTF8 (c->name.c_str()) + " (" + juce::String::fromUTF8 (c->numeral.c_str()) + "): " + notes + ". "
-             + (c->inKey ? juce::String ("In the home key.") : "Out of the home key: " + out + ".")
-             + " Click to hear, drag to the timeline, double-click to add.";
+        const auto about = juce::String::fromUTF8 (c->name.c_str()) + " (" + juce::String::fromUTF8 (c->numeral.c_str()) + "): " + notes + ". "
+                         + (c->inKey ? juce::String ("In the home key.") : "Out of the home key: " + out + ".");
+        // Relations on (1.10): why it is lit, or isn't, against the focus, first.
+        if (relationsShown() && focus.valid())
+        {
+            const auto why = whyRelated (lens, { focus, focusName, focusNumeral }, { ChordId::of (*c), c->name, c->numeral }, whyContext());
+            if (! why.empty())
+                return juce::String::fromUTF8 (why.c_str()) + " " + about;
+        }
+        return about + " Click to hear, drag to the timeline, double-click to add.";
+    }
+
+    WhyContext PalettePanel::whyContext() const
+    {
+        WhyContext w;
+        w.homeKey = context.homeKey;
+        w.homeScale = context.homeScale;
+        w.focusTonic = focusTonic;
+        return w;
     }
 
     void PalettePanel::resized()

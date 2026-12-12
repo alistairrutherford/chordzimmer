@@ -1037,6 +1037,39 @@ static void testRelations (const juce::File& fixtures, const juce::File& out, bo
            "clicking Am: C rel (2 in common, 2 apart), Dm iv/vi; Next Dm F G7 Em C (" + nextNames() + ")");
     snapshot (*editor, "editor-relations", fixtures, out, update);
 
+    // Why (1.10): pointing at a cell says why it is lit against the focus (Am), first, in the
+    // Info View; a Next chip says why it is suggested. Relations off: the cell's notes alone.
+    const auto pointAt = [&] (juce::Component& c, juce::Point<float> p)
+    {
+        c.mouseMove (mouse (c, p, {}));
+        editor->mouseMove (mouse (*editor, editor->getLocalPoint (&c, p), {}));
+        return editor->infoView().shownText();
+    };
+    const auto cText = pointAt (palette, palette.cellBounds ({ 3, 0 }).getCentre());
+    check (cText.startsWith ("C is the relative major of Am: they share C and E, and the key signature. C (I): C E G.") && palette.getTooltip() == cText,
+           "pointing at C: why first (" + cText.upToFirstOccurrenceOf (".", true, false) + ")");
+    const auto dmText = pointAt (palette, palette.cellBounds ({ 3, 1 }).getCentre());
+    check (dmText.startsWith (juce::String::fromUTF8 ("Dm is iv/vi, the minor subdominant of Am: its F falls a semitone to E.")),
+           "pointing at Dm: iv/vi, its F to E (" + dmText.upToFirstOccurrenceOf (".", true, false) + ")");
+    const auto chipText = pointAt (palette.next, palette.next.chipBounds (0).getCentre());
+    check (chipText == juce::String::fromUTF8 ("vi \xe2\x86\x92 ii is a usual move in C major: the root falls a 5th, the strongest pull there is. "
+                                               "Click to hear Dm, double-click to add it at the marker.")
+               && editor->infoView().shownTitle() == "Next",
+           "pointing at Next's Dm: why it follows Am");
+    snapshot (*editor, "editor-why", fixtures, out, update);
+    palette.setLens (RelationLens::Smooth);
+    const auto smoothText = pointAt (palette, palette.cellBounds ({ 3, 0 }).getCentre() + juce::Point<float> (1.0f, 0.0f));
+    check (smoothText.startsWith (juce::String::fromUTF8 ("C is Am\xe2\x80\x99s relative (R): only A moves down a tone to G.")),
+           "Smooth: the voice that moves (" + smoothText.upToFirstOccurrenceOf (".", true, false) + ")");
+    palette.setLens (RelationLens::Function);
+    palette.showRelations (false);
+    const auto offText = pointAt (palette, palette.cellBounds ({ 3, 0 }).getCentre());
+    check (offText.startsWith ("C (I): C E G. In the home key.") && pointAt (palette, { 2.0f, 2.0f }) != offText,
+           "Relations off: the cell's notes alone");
+    palette.relationsButton.setToggleState (true, juce::sendNotificationSync);
+    palette.relationsButton.onClick();
+    palette.mouseExit (mouse (palette, { 0.0f, 0.0f }, {}));
+
     // Selecting a timeline chord (the Verse's G) makes it the focus.
     t.setSelection (Selection::chord (0, 3));
     editor->refreshNow();

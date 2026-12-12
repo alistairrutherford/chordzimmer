@@ -117,7 +117,7 @@ namespace chordzimmer
         palette.onFocus = [this] (const PaletteCell& c)
         {
             focusChosen = true;
-            setFocus (ChordId::of (c), c.numeral);
+            setFocus (ChordId::of (c), c.numeral, c.name);
         };
         transport.onUndo = [this] { undo(); };
         transport.onRedo = [this] { redo(); };
@@ -196,11 +196,11 @@ namespace chordzimmer
         c.setBounds (anchor.getRight() - w, anchor.getY() - height - 6, w, height);
     }
 
-    void ChordZimmerEditor::setFocus (const ChordId& f, const std::string& numeral)
+    void ChordZimmerEditor::setFocus (const ChordId& f, const std::string& numeral, const std::string& name)
     {
         const auto bare = relations_detail::bareNumeral (numeral);
         focus = f;
-        palette.setFocus (f, numeral, bare == "I" || bare == "i");
+        palette.setFocus (f, numeral, bare == "I" || bare == "i", name);
     }
 
     void ChordZimmerEditor::placeMatch()
@@ -388,7 +388,7 @@ namespace chordzimmer
         // heard, the bars; the chord's notes; its length), when they have something to say.
         juce::String live;
         if (key == params::analyse || key == "ui.export" || key == "ui.dragSelection" || key == "display.palette" || key == "display.timeline"
-            || key == "display.melody")
+            || key == "display.melody" || key == "display.next")
             if (auto* tip = dynamic_cast<juce::TooltipClient*> (c))
                 live = tip->getTooltip();
         info.showKey (key, live);
@@ -479,7 +479,8 @@ namespace chordzimmer
             c != nullptr && (selectedChord != focusedTimelineChord || processor.progressionVersion() != focusedVersion))
         {
             focusChosen = true;
-            setFocus (ChordId::of (*c), timelineChordLabel (*c, m.settings.key, m.settings.scale).numeral);
+            const auto label = timelineChordLabel (*c, m.settings.key, m.settings.scale);
+            setFocus (ChordId::of (*c), label.numeral, label.name);
         }
         focusedTimelineChord = selectedChord;
         focusedVersion = processor.progressionVersion();
@@ -489,7 +490,7 @@ namespace chordzimmer
             homeCtx.paletteKey = homeCtx.homeKey = m.settings.key;
             homeCtx.paletteScale = homeCtx.homeScale = m.settings.scale;
             const auto tonic = buildPaletteCell (homeCtx, 3, 0, makeSpelling (m.settings.key, m.settings.scale));
-            setFocus (ChordId::of (tonic), tonic.numeral);
+            setFocus (ChordId::of (tonic), tonic.numeral, tonic.name);
         }
 
         const auto* sounding = prog.chord (chordAtOrder (prog, m.playingChord));

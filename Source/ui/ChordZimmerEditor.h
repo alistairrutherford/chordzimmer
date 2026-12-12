@@ -96,7 +96,7 @@ namespace chordzimmer
         void placePopover (juce::Component&, int width, int height);
         void updateMatch();
         void placeMatch();
-        void setFocus (const ChordId&, const std::string& numeral);   // Chord Relations' focus (Phase 6)
+        void setFocus (const ChordId&, const std::string& numeral, const std::string& name);   // Chord Relations' focus (Phase 6)
         void follow (unsigned& pitchClasses, int& root);              // Follow (1.2): bring it on screen
         void heardChord (unsigned& pitchClasses, int& root) const;    // the notes sounding, if 3 pitch classes or more
         void updateGuide (unsigned pitchClasses, int root, int homeKey, Scale homeScale);   // the guide keyboard (1.5)
