@@ -42,6 +42,8 @@ namespace chordzimmer::ui
     public:
         TopBar (ChordZimmerProcessor&, Bindings&, std::function<void (bool)> showKeyboard);
         void setKeyboardShown (bool shown);
+        void setGuideShown (bool shown);
+        std::function<void (bool)> onGuide;   // the Guide button (1.5)
         void refresh();
         void paint (juce::Graphics&) override;
         void resized() override;
@@ -51,7 +53,7 @@ namespace chordzimmer::ui
 
     private:
         ParamControl enable;
-        juce::TextButton keyboardButton { "Keys" };
+        juce::TextButton keyboardButton { "Keys" }, guideButton { "Guide" };
         juce::Rectangle<int> nameArea;
     };
 

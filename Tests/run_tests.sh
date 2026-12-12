@@ -54,6 +54,7 @@ compile_and_run test_relations
 compile_and_run test_import
 compile_and_run test_follow
 compile_and_run test_next
+compile_and_run test_guide
 
 echo ""
 echo "All test binaries passed."

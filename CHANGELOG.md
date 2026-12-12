@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.5.0 (2026-12-12): the guide keyboard
+
+- **Guide** (a button beside Keys, saved with the plug-in, off at first) marks every key of the
+  keyboard with its role in the chord playing (the timeline's, else the notes sounding: three
+  pitch classes or more), else in the chord last clicked or selected (else the home tonic):
+  a band along the key's foot, **amber** for the root, **teal** for the 3rd and 5th (a sus
+  chord's 2nd or 4th, a diminished or augmented 5th when there's no perfect one), **violet**
+  for the other chord notes (6ths, 7ths, 9ths …); a dim dot for the rest of the home scale;
+  nothing out of key. The octave labels move up above the band.
+- `GuideRole` and `guideRoles` in `core/theory/Guide.h`, with `test_guide` (every role string
+  worked out by hand); the snapshot test's guide checks (off at first, the tonic, a palette
+  click, the timeline's chord while playing, saved and restored) and an `editor-guide`
+  reference; the other references redrawn for the new button.
+
 ## 1.4.0 (2026-12-12): Relations lenses
 
 - **A lens for Relations:** a menu button beside the Relations toggle (saved with the plug-in,

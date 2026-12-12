@@ -7,7 +7,7 @@ namespace chordzimmer
     {
         const juce::Identifier keyboardId ("keyboard"), widthId ("width"), heightId ("height"),
                                paletteFifthsId ("paletteFifths"), paletteScaleId ("paletteScale"), snapId ("snap"), zoomId ("zoom"),
-                               followId ("follow"), lensId ("relationsLens");
+                               followId ("follow"), lensId ("relationsLens"), guideId ("guide");
     }
 
     ChordZimmerEditor::ChordZimmerEditor (ChordZimmerProcessor& p)
@@ -58,6 +58,12 @@ namespace chordzimmer
             timeline.setRelationLens (l);
         };
 
+        // The guide keyboard (1.5): saved with the plug-in, off at first.
+        const bool guideOn = ui.getProperty (guideId, false);
+        topBar.setGuideShown (guideOn);
+        outputKeys.setGuide (guideOn, outputKeys.getGuideRoles());
+        topBar.onGuide = [this] (bool on) { showGuide (on); };
+
         const int snap = ui.getProperty (snapId, (int) defaultSnap);
         transport.setSnap ((Snap) juce::jlimit (0, (int) Snap::Bar, snap));
         timeline.setSnap (transport.getSnap());
@@ -100,6 +106,14 @@ namespace chordzimmer
     {
         stopTimer();
         setLookAndFeel (nullptr);
+    }
+
+    void ChordZimmerEditor::showGuide (bool shown)
+    {
+        topBar.setGuideShown (shown);
+        processor.uiState.setProperty (guideId, shown, nullptr);
+        outputKeys.setGuide (shown, outputKeys.getGuideRoles());
+        refreshNow();
     }
 
     void ChordZimmerEditor::showKeyboard (bool shown)
@@ -148,6 +162,7 @@ namespace chordzimmer
     void ChordZimmerEditor::setFocus (const ChordId& f, const std::string& numeral)
     {
         const auto bare = relations_detail::bareNumeral (numeral);
+        focus = f;
         palette.setFocus (f, numeral, bare == "I" || bare == "i");
     }
 
@@ -422,6 +437,45 @@ namespace chordzimmer
         if (palette.following())
             follow (pcs, root);
         palette.setSounding (pcs, root, m.playhead);
+        updateGuide (pcs, root, m.settings.key, m.settings.scale);
+    }
+
+    // The guide keyboard (1.5, Guide.h): the roles in the chord playing (the timeline's, else the
+    // notes sounding: three pitch classes or more), else in Relations' focus (the chord last
+    // clicked or selected, else the home tonic), against the home scale.
+    void ChordZimmerEditor::updateGuide (unsigned pcs, int root, int homeKey, Scale homeScale)
+    {
+        if (! outputKeys.guideShown())
+            return;
+        if (pcs == 0 || root < 0)
+            heardChord (pcs, root);
+        if (pcs == 0 || root < 0)
+        {
+            pcs = focus.pcs;
+            root = focus.root;
+        }
+        outputKeys.setGuide (true, guideRoles (pcs, root, scalePitchClasses (homeKey, homeScale)));
+    }
+
+    void ChordZimmerEditor::heardChord (unsigned& pcs, int& root) const
+    {
+        unsigned heard = 0;
+        int lowest = -1;
+        for (int n = 0; n < 128; ++n)
+            if (processor.isNoteSounding (n))
+            {
+                heard |= 1u << (n % 12);
+                if (lowest < 0)
+                    lowest = n;
+            }
+        int count = 0;
+        for (unsigned m = heard; m != 0; m &= m - 1)
+            ++count;
+        if (count >= 3)
+        {
+            pcs = heard;
+            root = nameChord (heard, lowest % 12, makeSpelling (nav.homeKey, nav.homeScale)).root;
+        }
     }
 
     // Follow (1.2, Follow.h): the chord playing (the timeline's, else the notes sounding from a
@@ -431,25 +485,7 @@ namespace chordzimmer
     void ChordZimmerEditor::follow (unsigned& pcs, int& root)
     {
         if (pcs == 0)
-        {
-            unsigned heard = 0;
-            int lowest = -1;
-            for (int n = 0; n < 128; ++n)
-                if (processor.isNoteSounding (n))
-                {
-                    heard |= 1u << (n % 12);
-                    if (lowest < 0)
-                        lowest = n;
-                }
-            int count = 0;
-            for (unsigned m = heard; m != 0; m &= m - 1)
-                ++count;
-            if (count >= 3)
-            {
-                pcs = heard;
-                root = nameChord (heard, lowest % 12, makeSpelling (nav.homeKey, nav.homeScale)).root;
-            }
-        }
+            heardChord (pcs, root);
         if (pcs == 0 || root < 0)
         {
             followed = {};                // nothing playing: the next chord is followed, even the same one

@@ -19,6 +19,7 @@ namespace chordzimmer::ui
             { "ui.export", "Export",
               "Drag into a track: the last bars ChordZimmer played (up to 32), as a MIDI file. Ready once a bar has finished." },
             { "ui.keys", "Keys", "Shows or hides the keyboard along the bottom." },
+            { "ui.guide", "Guide", "Marks the keys for the chord playing (else the one last clicked): amber the root, teal the 3rd and 5th, violet other chord notes, a dot the rest of the key. Unmarked: out of key." },
 
             // ---- The transport ---------------------------------------------------------------
             { "ui.rewind", "Rewind", "Back to the start of the loop region. In Sync mode the song's position decides, so use Live's own." },

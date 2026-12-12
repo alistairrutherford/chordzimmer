@@ -2,7 +2,10 @@
 // input (ChordZimmerProcessor::pushUiNote), so clicking is the same as pressing a key.
 //
 //   OutputKeyboard  88 keys: the notes ChordZimmer sends (lit) and the keys held (outlined).
-//                   Hideable.
+//                   Hideable. The guide (1.5, Guide.h) marks each key's role in the chord playing
+//                   (else the one last clicked or selected): a band along the key's foot, amber
+//                   for the root, teal for the 3rd and 5th, violet for the other chord notes, a
+//                   dim dot for the rest of the home scale; out-of-key keys stay plain.
 //
 // ChordMonkey's chord pads (one per white and black key) gave way to the palette in Phase 4
 // (PalettePanel.h, PLAN.md §3.1).
@@ -10,6 +13,7 @@
 
 #include "../plugin/ChordZimmerProcessor.h"
 #include "ParamControl.h"
+#include "../core/theory/Guide.h"
 
 namespace chordzimmer::ui
 {
@@ -60,6 +64,10 @@ namespace chordzimmer::ui
     public:
         explicit OutputKeyboard (ChordZimmerProcessor&);
         void refresh (const UiModel&);
+        // The guide: on or off, and the roles to show (repaints only on a change).
+        void setGuide (bool on, const GuideRoles& roles);
+        bool guideShown() const noexcept { return guideOn; }
+        const GuideRoles& getGuideRoles() const noexcept { return guide; }
 
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
@@ -67,10 +75,14 @@ namespace chordzimmer::ui
         void mouseUp (const juce::MouseEvent&) override;
 
     private:
+        void paintGuide (juce::Graphics&, int note, bool black);
+
         ChordZimmerProcessor& processor;
         PlayingKeys playing;
         PianoLayout layout;
         std::array<bool, 128> sounding {}, down {};
+        bool guideOn = false;
+        GuideRoles guide {};
         juce::Font labelFont { juce::FontOptions {} };   // made once: a new Font on every paint costs a typeface lookup
     };
 }

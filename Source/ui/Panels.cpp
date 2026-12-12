@@ -16,9 +16,15 @@ namespace chordzimmer::ui
         keyboardButton.setComponentID ("ui.keys");
         keyboardButton.onClick = [this, showKeyboard] { showKeyboard (keyboardButton.getToggleState()); };
         addAndMakeVisible (keyboardButton);
+        guideButton.setClickingTogglesState (true);
+        guideButton.setTooltip ("Guide: mark each key's role in the chord playing (root, 3rd and 5th, other notes, in key)");
+        guideButton.setComponentID ("ui.guide");
+        guideButton.onClick = [this] { if (onGuide) onGuide (guideButton.getToggleState()); };
+        addAndMakeVisible (guideButton);
     }
 
     void TopBar::setKeyboardShown (bool shown) { keyboardButton.setToggleState (shown, juce::dontSendNotification); }
+    void TopBar::setGuideShown (bool shown) { guideButton.setToggleState (shown, juce::dontSendNotification); }
 
     void TopBar::refresh()
     {
@@ -52,6 +58,8 @@ namespace chordzimmer::ui
         enable.setBounds (r.removeFromLeft (44).withSizeKeepingCentre (44, 28));
         r.removeFromLeft (12);
         keyboardButton.setBounds (r.removeFromRight (52).withSizeKeepingCentre (52, 28));
+        r.removeFromRight (6);
+        guideButton.setBounds (r.removeFromRight (58).withSizeKeepingCentre (58, 28));
         r.removeFromRight (8);
         exportHandle.setBounds (r.removeFromRight (104).withSizeKeepingCentre (104, 28));
         r.removeFromRight (12);

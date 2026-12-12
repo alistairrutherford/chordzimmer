@@ -55,6 +55,8 @@ namespace chordzimmer
         void refreshNow() { timerCallback(); }
         const std::set<juce::String>& boundParameters() const noexcept { return bindings.boundIds(); }
         void showKeyboard (bool shown);
+        void showGuide (bool shown);       // the guide keyboard (1.5)
+        ui::OutputKeyboard& getOutputKeys() noexcept { return outputKeys; }
         void showPerformance (bool shown);
         bool performanceShown() const noexcept { return performance.isVisible(); }
         void showMatch (bool shown);
@@ -96,6 +98,8 @@ namespace chordzimmer
         void placeMatch();
         void setFocus (const ChordId&, const std::string& numeral);   // Chord Relations' focus (Phase 6)
         void follow (unsigned& pitchClasses, int& root);              // Follow (1.2): bring it on screen
+        void heardChord (unsigned& pitchClasses, int& root) const;    // the notes sounding, if 3 pitch classes or more
+        void updateGuide (unsigned pitchClasses, int root, int homeKey, Scale homeScale);   // the guide keyboard (1.5)
 
         struct Followed { unsigned pcs = 0; int root = -1; FollowSpot spot; };
         Followed followed;                 // the chord Follow last brought on screen
@@ -118,6 +122,7 @@ namespace chordzimmer
         ChordRef focusedTimelineChord;  // the timeline chord the focus last came from
         uint32_t focusedVersion = 0;
         bool focusChosen = false;       // a cell or a timeline chord was chosen (else: the home tonic)
+        ChordId focus;                  // Relations' focus: the guide's chord when nothing plays (1.5)
 
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChordZimmerEditor)
     };

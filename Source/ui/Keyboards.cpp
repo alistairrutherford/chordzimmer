@@ -86,6 +86,15 @@ namespace chordzimmer::ui
         down = k;
     }
 
+    void OutputKeyboard::setGuide (bool on, const GuideRoles& roles)
+    {
+        if (on == guideOn && (! on || roles == guide))
+            return;
+        guideOn = on;
+        guide = roles;
+        repaint();
+    }
+
     void OutputKeyboard::paint (juce::Graphics& g)
     {
         layout.area = getLocalBounds().toFloat();
@@ -116,15 +125,41 @@ namespace chordzimmer::ui
                     {
                         g.setColour (colours::whiteKeyText.withAlpha (0.5f));
                         g.setFont (labelFont);
-                        g.drawText ("C" + juce::String (n / 12 - 2), r.removeFromBottom (12.0f), juce::Justification::centred);
+                        g.drawText ("C" + juce::String (n / 12 - 2), r.removeFromBottom (12.0f).translated (0.0f, guideOn ? -5.0f : 0.0f),
+                                    juce::Justification::centred);   // with the guide, above its band
                     }
                 }
+                if (guideOn)
+                    paintGuide (g, n, black);
                 if (down[(size_t) n])
                 {
                     g.setColour (night::accent);
                     g.drawRoundedRectangle (layout.keyBounds (n).reduced (1.0f), 2.0f, 2.0f);
                 }
             }
+    }
+
+    // A key's role (Guide.h): a band along its foot, over a lit key too, so the role still reads
+    // while it sounds. The rest of the home scale: a dim dot; out of key: nothing.
+    void OutputKeyboard::paintGuide (juce::Graphics& g, int note, bool black)
+    {
+        const auto role = guide[(size_t) (note % 12)];
+        if (role == GuideRole::None)
+            return;
+        auto r = layout.keyBounds (note);
+        const auto foot = r.reduced (black ? 2.0f : 3.0f, 0.0f).removeFromBottom (4.0f).translated (0.0f, -2.5f);
+        if (role == GuideRole::InKey)
+        {
+            const float d = 4.0f;
+            g.setColour ((black ? night::text : colours::whiteKeyText).withAlpha (0.35f));
+            g.fillEllipse (foot.getCentreX() - d * 0.5f, foot.getCentreY() - d * 0.5f, d, d);
+            return;
+        }
+        const auto c = role == GuideRole::Root ? night::accent : role == GuideRole::ChordTone ? night::majorFrom : night::minorFrom;
+        g.setColour (c);
+        g.fillRoundedRectangle (foot, 2.0f);
+        g.setColour (c.darker (0.5f).withAlpha (0.6f));
+        g.drawRoundedRectangle (foot, 2.0f, 0.75f);
     }
 
     void OutputKeyboard::mouseDown (const juce::MouseEvent& e) { mouseDrag (e); }

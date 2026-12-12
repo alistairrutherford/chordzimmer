@@ -48,6 +48,8 @@
 //  11. Drag MIDI   (Phase 7) the timeline's drag-out: everything or the selection, named after it,
 //                  the render (Bass included) with section markers, Alt for chords only
 //  16. next slot   (1.3) the timeline's next slot: where it sits, its suggestions, the wheel
+//  17. guide       (1.5) the guide keyboard: off at first, the roles of the chord playing, else
+//                  the focus; saved with the plug-in; editor-guide
 //                  stepping through them, a double-click adding one (one undo step, the slot moving
 //                  on), a drop on it, none on an empty timeline; the editor-next snapshot
 //
@@ -1717,6 +1719,60 @@ static void testNextSlot (const juce::File& fixtures, const juce::File& out, boo
     check (t.nextSuggestions().empty() && t.nextBounds().isEmpty(), "an empty timeline: no slot");
 }
 
+//==============================================================================
+// 17: the guide keyboard (1.5, Guide.h).
+
+static void testGuide (const juce::File& fixtures, const juce::File& out, bool update)
+{
+    std::cout << "== guide keyboard ==\n";
+    auto p = std::make_unique<ChordZimmerProcessor>();
+    p->prepareToPlay (48000.0, 512);
+    block (*p);
+    p->setProgression (song());
+    auto editor = openEditor (*p);
+    editor->setSize (ChordZimmerEditor::defaultWidth, ChordZimmerEditor::defaultHeight);
+    editor->showKeyboard (true);
+    editor->refreshNow();
+    auto& keys = editor->getOutputKeys();
+    // One letter per pitch class from C: R root, c 3rd/5th, x other chord notes, k in key, . out.
+    const auto roles = [&]
+    {
+        std::string s;
+        for (auto r : keys.getGuideRoles())
+            s += r == GuideRole::Root ? 'R' : r == GuideRole::ChordTone ? 'c' : r == GuideRole::Extension ? 'x' : r == GuideRole::InKey ? 'k' : '.';
+        return s;
+    };
+    check (! keys.guideShown(), "the guide starts off");
+
+    editor->showGuide (true);
+    check (keys.guideShown() && roles() == "R.k.ck.c.k.k" && (bool) p->uiState.getProperty ("guide", false),
+           "on, nothing chosen: the home tonic C (C root, E G, the rest of C major in key); saved (" + roles() + ")");
+
+    // A palette click (G7) makes it the guide's chord while nothing plays.
+    auto& palette = editor->getPalette();
+    const auto g7 = palette.cellBounds ({ 5, 4 }).getCentre();
+    palette.mouseDown (mouse (palette, g7));
+    palette.mouseUp (mouse (palette, g7, {}));
+    editor->refreshNow();
+    check (roles() == "k.c.kx.R.k.c", "clicking G7: G root, B D, F the 7th (" + roles() + ")");
+
+    // Playing: the timeline's chord wins (the Verse's IV, F).
+    p->playhead = 9.25;
+    p->playingChord = 2;
+    editor->refreshNow();
+    check (roles() == "c.k.kR.k.c.k", "the Verse's F playing: F root, A C (" + roles() + ")");
+    snapshot (*editor, "editor-guide", fixtures, out, update, [&] { p->playhead = 9.25; p->playingChord = 2; });
+    p->playhead = -1.0;
+    p->playingChord = -1;
+
+    closeEditor (*p, editor);
+    editor = openEditor (*p);
+    check (editor->getOutputKeys().guideShown(), "reopened: the guide is on again");
+    editor->showGuide (false);
+    check (! editor->getOutputKeys().guideShown() && ! (bool) p->uiState.getProperty ("guide", true), "off again, saved");
+    closeEditor (*p, editor);
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
@@ -1749,6 +1805,7 @@ int main (int argc, char** argv)
     testImport();
     testFollow();
     testNextSlot (fixtures, out, update);
+    testGuide (fixtures, out, update);
 
     std::cout << (failures == 0 ? "\nsnapshot: all passed\n" : "\n*** snapshot: " + std::to_string (failures) + " failure(s)\n");
     return failures == 0 ? 0 : 1;
