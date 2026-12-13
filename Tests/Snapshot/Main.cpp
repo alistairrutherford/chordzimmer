@@ -2557,6 +2557,138 @@ static void testLanes (const juce::File& fixtures, const juce::File& out, bool u
     t->setPlayHead (nullptr);
 }
 
+// 1.13: the built-in sound (Synth.h) in the processor: Off by default in a plug-in and Keys in
+// the Standalone; it plays what goes out, the MIDI unchanged; level, bypass, reset and mono;
+// saved with the state, not in presets; a long run at small blocks stays finite and in range.
+static void testSound()
+{
+    std::cout << "== built-in sound (1.13) ==\n";
+    const auto run = [] (ChordZimmerProcessor& p, int channels = 2, int samples = 512, bool bypassed = false)
+    {
+        juce::AudioBuffer<float> audio (channels, samples);
+        audio.clear();
+        juce::MidiBuffer midi;
+        if (bypassed)
+            p.processBlockBypassed (audio, midi);
+        else
+            p.processBlock (audio, midi);
+        float peak = 0.0f;
+        bool finite = true;
+        for (int c = 0; c < channels; ++c)
+            for (int i = 0; i < samples; ++i)
+            {
+                const float v = audio.getSample (c, i);
+                finite = finite && std::isfinite (v);
+                peak = std::max (peak, std::abs (v));
+            }
+        struct Result { float peak; bool finite; std::vector<int> ons; float left, right; };
+        return Result { finite ? peak : 99.0f, finite, noteOns (midi), audio.getMagnitude (0, 0, samples), audio.getMagnitude (channels - 1, 0, samples) };
+    };
+
+    auto p = std::make_unique<ChordZimmerProcessor>();
+    p->prepareToPlay (48000.0, 512);
+    check ((int) get (*p, params::sound) == 0 && std::abs (get (*p, params::soundLevel) - 80.0f) < 1.0e-3f,
+           "a plug-in starts with the sound Off, its level at 80%");
+    run (*p);
+    p->previewNote (60, 100, 0.5);
+    auto r = run (*p);
+    check (r.peak == 0.0f && r.ons == std::vector<int> { 60 }, "Off: a previewed note goes out as MIDI and the audio stays silent");
+
+    set (*p, params::sound, (float) (int) SynthPatch::Keys);
+    for (int i = 0; i < 40; ++i) run (*p);   // the note above ends
+    p->previewNote (64, 100, 0.5);
+    r = run (*p);
+    check (r.peak > 0.01f && r.peak <= 1.0f && r.left > 0.0f && r.right > 0.0f && r.ons == std::vector<int> { 64 },
+           "Keys: the previewed note sounds in both channels (peak " + juce::String (r.peak, 3) + ") and still goes out as MIDI");
+    const float loud = r.peak;
+
+    set (*p, params::soundLevel, 0.0f);
+    for (int i = 0; i < 20; ++i) r = run (*p);
+    check (r.peak < 1.0e-3f, "level 0%: silent (" + juce::String (r.peak, 5) + ")");
+    set (*p, params::soundLevel, 80.0f);
+
+    for (int i = 0; i < 40; ++i) run (*p);
+    p->previewNote (67, 110, 4.0);
+    run (*p);
+    run (*p, 2, 512, true);
+    r = run (*p, 2, 512, true);
+    check (r.peak == 0.0f, "bypassed: a sounding note fades out within a block, then silence");
+
+    run (*p);
+    p->previewNote (67, 110, 4.0);
+    run (*p);
+    p->reset();
+    r = run (*p);
+    check (r.peak < 0.05f * loud, "reset() (the host stops processing): silent from the next block");
+
+    p->setBusesLayout ({ {}, { juce::AudioChannelSet::mono() } });
+    p->prepareToPlay (44100.0, 512);
+    p->previewNote (60, 100, 0.5);
+    r = run (*p, 1);
+    check (r.finite && r.peak > 0.01f && r.peak <= 1.0f, "a mono output: the sound plays (peak " + juce::String (r.peak, 3) + ")");
+    p->setBusesLayout ({ {}, { juce::AudioChannelSet::stereo() } });
+
+    // Playing a progression for 20 s at 64-sample blocks, with the Pad (the loudest): finite, in range.
+    p->prepareToPlay (48000.0, 64);
+    ChordProgression prog;
+    prog.sections.push_back (sectionOf ("Verse", "I vi IV V", 0));
+    prog.melody = { { 0, 96, 72, 127, 0 }, { 96, 96, 76, 127, 1 }, { 192, 192, 79, 127, 2 } };
+    p->setProgression (prog);
+    set (*p, params::sound, (float) (int) SynthPatch::Pad);
+    set (*p, params::stack, 3.0f);   // +1&2: three times the notes
+    set (*p, params::syncMode, 1.0f);
+    set (*p, params::play, 1.0f);
+    float worst = 0.0f;
+    bool allFinite = true;
+    int loudBlocks = 0;
+    for (int i = 0; i < 48000 * 20 / 64; ++i)
+    {
+        r = run (*p, 2, 64);
+        allFinite = allFinite && r.finite;
+        worst = std::max (worst, r.peak);
+        loudBlocks += r.peak > 0.01f ? 1 : 0;
+    }
+    check (allFinite && worst <= 1.0f && loudBlocks > 48000 * 10 / 64,
+           "20 s of the progression stacked +1&2 with the Pad: finite, peak " + juce::String (worst, 3) + ", sounding most of the time");
+    set (*p, params::play, 0.0f);
+    set (*p, params::stack, 0.0f);
+
+    // Saved with the state; not in presets.
+    juce::MemoryBlock saved;
+    p->getStateInformation (saved);
+    auto restored = std::make_unique<ChordZimmerProcessor>();
+    restored->setStateInformation (saved.getData(), (int) saved.getSize());
+    restored->applyPreset (PresetManager::factoryTree (1), "Test", "Test");
+    check ((int) get (*restored, params::sound) == (int) SynthPatch::Pad && ! params::isPresetParameter (params::sound)
+               && ! params::isPresetParameter (params::soundLevel),
+           "Sound restores with the state, and a preset leaves it");
+
+    // The Standalone starts with Keys; its saved state still wins.
+    juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_Standalone);
+    auto standalone = std::make_unique<ChordZimmerProcessor>();
+    juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_Undefined);
+    const int startsWith = (int) get (*standalone, params::sound);
+    set (*p, params::sound, 0.0f);
+    juce::MemoryBlock off;
+    p->getStateInformation (off);
+    standalone->setStateInformation (off.getData(), (int) off.getSize());
+    check (startsWith == (int) SynthPatch::Keys && (int) get (*standalone, params::sound) == 0,
+           "the Standalone starts with Keys; a saved state with Off restores Off");
+
+    // A state saved before 1.13 has no Sound: the Standalone stays on Keys, a plug-in on Off.
+    auto old = juce::ValueTree::fromXml (*juce::AudioProcessor::getXmlFromBinary (off.getData(), (int) off.getSize()));
+    for (const auto* id : { params::sound, params::soundLevel })
+        old.removeChild (old.getChildWithProperty ("id", juce::String (id)), nullptr);
+    juce::MemoryBlock before;
+    juce::AudioProcessor::copyXmlToBinary (*old.createXml(), before);
+    standalone->setStateInformation (before.getData(), (int) before.getSize());
+    set (*restored, params::sound, (float) (int) SynthPatch::Organ);
+    restored->setStateInformation (before.getData(), (int) before.getSize());
+    check ((int) get (*standalone, params::sound) == (int) SynthPatch::Keys && (int) get (*restored, params::sound) == 0
+               && std::abs (get (*standalone, params::soundLevel) - 80.0f) < 1.0e-3f,
+           "a state from before 1.13: the Standalone on Keys at 80%, a plug-in Off");
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
@@ -2596,6 +2728,7 @@ int main (int argc, char** argv)
     testRoll (fixtures, out, update);
     testClickAhead (fixtures, out, update);
     testLanes (fixtures, out, update);
+    testSound();
 
     std::cout << (failures == 0 ? "\nsnapshot: all passed\n" : "\n*** snapshot: " + std::to_string (failures) + " failure(s)\n");
     return failures == 0 ? 0 : 1;

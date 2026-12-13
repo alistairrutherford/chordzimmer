@@ -7,7 +7,7 @@ key; **borrowing** around the circle of fifths and from parallel modes; a sectio
 MIDI clips. It makes no sound itself: it sends MIDI to an instrument on another track.
 It's a fork of [ChordMonkey](../chordmonkey). The plan and its status are in [PLAN.md](PLAN.md).
 
-**Version 1.12.0** (2026-12-13: four melody lanes; 1.11.0 added the note outline, notes past the end, and the ruler in Preview; 1.10.0 added "why" explanations; 1.9.0 added the piano roll; 1.8.0 added ChordZimmer Track, a linked companion plug-in; 1.7.0 added the melody lane; 1.6.0 added the two-key palette; 1.5.0 added the guide keyboard; 1.4.0 added Relations lenses; 1.3.0 added the next slot; 1.2.1 made the playing chord stand out; 1.2.0 added Follow; 1.1.0 tuned the MIDI import on real files; 1.0.0 finished PLAN.md's phases). What changed:
+**Version 1.13.0** (2026-12-13: a built-in sound; 1.12.0 added four melody lanes; 1.11.0 added the note outline, notes past the end, and the ruler in Preview; 1.10.0 added "why" explanations; 1.9.0 added the piano roll; 1.8.0 added ChordZimmer Track, a linked companion plug-in; 1.7.0 added the melody lane; 1.6.0 added the two-key palette; 1.5.0 added the guide keyboard; 1.4.0 added Relations lenses; 1.3.0 added the next slot; 1.2.1 made the playing chord stand out; 1.2.0 added Follow; 1.1.0 tuned the MIDI import on real files; 1.0.0 finished PLAN.md's phases). What changed:
 [CHANGELOG.md](CHANGELOG.md).
 
 ![The ChordZimmer editor in the Night Studio theme](docs/editor.png)
@@ -91,6 +91,11 @@ It's a fork of [ChordMonkey](../chordmonkey). The plan and its status are in [PL
   front, so drops don't reach it. Drag a clip to the desktop first to get a file.)
 - **Performance** (the footer): strum, velocity, voicing, bass, voice leading, octave, stack, and
   what keys played in do (chords of the home key, Heard, Detect).
+- **Sound** (in Performance, since 1.13): a built-in sound that plays what ChordZimmer sends, so
+  you hear it before it's routed to an instrument: **Keys** (electric piano), **Pad** (soft
+  detuned saws) or **Organ** (drawbars), and a Level. It's Off in the plug-in, so it doesn't
+  double the instrument after it, and starts on Keys in the Standalone. The MIDI out is the same
+  either way. No samples: it's synthesized.
 - **Presets:** the factory presets, your own, and **Templates** (Four Chords, Minor Axis,
   Two-Five-One, Twelve-Bar Blues, Andalusian Cadence, Canon Ground, Fifties, Dorian Vamp), which
   load a key, a scale and a progression to start from.

@@ -61,6 +61,7 @@ compile_and_run test_link
 compile_and_run test_roll
 compile_and_run test_why
 compile_and_run test_lanes
+compile_and_run test_synth
 
 echo ""
 echo "All test binaries passed."

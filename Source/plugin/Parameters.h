@@ -10,6 +10,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "../core/engine/ChordEngine.h"
 #include "../core/engine/LinkHub.h"
+#include "../core/engine/Synth.h"
 
 namespace chordzimmer::params
 {
@@ -92,14 +93,22 @@ namespace chordzimmer::params
     // Track instances. Not in presets: it's how the set is wired, like Enable.
     inline constexpr const char* link          = "link";
 
-    constexpr int numParameters = 28;
+    // The built-in sound (appended, 1.13; Synth.h): Off, Keys, Pad or Organ, and its level. It
+    // plays what ChordZimmer sends, into its stereo output. Off in a plug-in (an instrument
+    // after it would double it), Keys in the Standalone. Not in presets: it's how the set is
+    // wired, like Link.
+    inline constexpr const char* sound         = "sound";
+    inline constexpr const char* soundLevel    = "soundLevel";
+
+    constexpr int numParameters = 30;
 
     // A Chordism preset's tree, made ChordZimmer's: the Progression value becomes a choice
     // (Chordism's Custom: Diatonic). The other kept values mean the same.
     void fromChordism (juce::ValueTree& tree);
 
     // Parameters a preset doesn't touch: Enable, Key octave, Analyse, Detect, Play, Sync mode,
-    // Loop, Start bar and the test rig (Test pattern, Test workspace) (PresetManager).
+    // Loop, Start bar, Listen, Link, Sound, Sound level and the test rig (Test pattern, Test
+    // workspace) (PresetManager).
     bool isPresetParameter (const juce::String& paramId);
 
     juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
@@ -120,6 +129,8 @@ namespace chordzimmer::params
         bool testWorkspace() const noexcept;
         bool listening() const noexcept;          // Listen (Phase 5)
         int link() const noexcept;                // Link (1.8): 0 Off, 1-4 A-D
+        SynthPatch sound() const noexcept;        // the built-in sound (1.13)
+        float soundGain() const noexcept;         // its level as a gain, 0 … 1 (the square of the %)
 
     private:
         std::atomic<float>* enable;
@@ -140,6 +151,8 @@ namespace chordzimmer::params
         std::atomic<float>* startBarParam;
         std::atomic<float>* listenParam;
         std::atomic<float>* linkParam;
+        std::atomic<float>* soundParam;
+        std::atomic<float>* soundLevelParam;
 
         std::atomic<float>* fxStack;
         std::atomic<float>* fxStrum;

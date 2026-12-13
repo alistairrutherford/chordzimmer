@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.13.0 (2026-12-13): a built-in sound
+
+- **Sound** (a new card in Performance): a built-in synth plays what ChordZimmer sends (the
+  chords, the melody lanes, the previews and notes passed through) into its stereo output, so
+  it can be heard before it's routed to an instrument. **Keys**: an electric piano that decays
+  while held, longer low down. **Pad**: three detuned saws through a soft low-pass, a slow
+  swell and a long release. **Organ**: four sine drawbars, held at full. **Level** 0–100%.
+- **Off in the plug-in, Keys in the Standalone**: in a DAW the instrument after ChordZimmer plays
+  the MIDI, so the sound would double it; the Standalone has no instrument, so it starts on Keys.
+  A saved state keeps what was picked (a Standalone state saved before 1.13 opens on Keys);
+  presets don't change it.
+- 32 notes at once (a 33rd replaces the oldest, faded in 3 ms so it doesn't click); the sustain
+  pedal holds; All Notes Off, a patch change, host bypass and a host reset silence it at once.
+  The MIDI that goes out doesn't change. No samples, no allocation or locks while playing.
+- Two host parameters, **Sound** and **Sound level**, appended (30 in all).
+- `test_synth` (new: silence, each patch at its pitch at 44.1–192 kHz, the decay, swell and
+  hold, note-off, the pedal, channels, All Notes Off, a patch change, 40 notes, and the same
+  samples at any block size); the snapshot test (Off and Keys in the processor, the MIDI
+  unchanged, level 0, bypass, reset, a mono output, 20 s of a stacked progression at 64-sample
+  blocks, the state and presets, the Standalone's default, a state from before 1.13), with the `editor-performance`
+  reference re-recorded for the Sound card.
+
 ## 1.12.0 (2026-12-13): melody lanes
 
 Published as a GitHub release, as a universal macOS zip with both plug-ins and the Standalone

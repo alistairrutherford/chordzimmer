@@ -450,6 +450,12 @@ namespace chordzimmer::ui
         addAndMakeVisible (heard);
         keys.controls = { &add (params::chordGroup, "Chord Group"), &add (params::progression), &add (params::hold),
                           &add (params::keyOctave, "Key octave"), &heard, &add (params::detect) };
+
+        // 1.13: the built-in sound (Synth.h), beside Strum and Velocity.
+        auto& sound = cards[4];
+        sound.title = "Sound";
+        sound.infoKey = "card.sound";
+        sound.controls = { &add (params::sound, "Sound"), &add (params::soundLevel, "Level") };
     }
 
     ParamControl& PerformancePanel::add (const juce::String& paramId, const juce::String& label)
@@ -509,10 +515,14 @@ namespace chordzimmer::ui
     {
         auto r = getLocalBounds().reduced (margin);
         const int card = titleHeight + controlHeight + 14;
+        // The first row: Strum, Velocity and Sound, each as wide as its controls need.
         auto line = r.removeFromTop (card);
-        cards[0].bounds = line.removeFromLeft ((line.getWidth() - gap) * 2 / 5);
+        const int share = (line.getWidth() - 2 * gap) / 7;
+        cards[0].bounds = line.removeFromLeft (2 * share);
         line.removeFromLeft (gap);
-        cards[1].bounds = line;
+        cards[1].bounds = line.removeFromLeft (3 * share);
+        line.removeFromLeft (gap);
+        cards[4].bounds = line;
         r.removeFromTop (gap);
         cards[2].bounds = r.removeFromTop (card);
         r.removeFromTop (gap);

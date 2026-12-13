@@ -45,6 +45,12 @@ namespace chordzimmer
           snapshot (state)
     {
         generated.ensureSize (output.capacity * 4);
+
+        // 1.13: the Standalone has no instrument after it, so it starts with the built-in sound
+        // (a saved state then restores whatever was picked). A plug-in starts with it Off.
+        if (wrapperType == wrapperType_Standalone)
+            if (auto* p = state.getParameter (params::sound))
+                p->setValueNotifyingHost (p->convertTo0to1 ((float) SynthPatch::Keys));
         uiState.addListener (this);
         startTimerHz (20);
     }
@@ -60,12 +66,15 @@ namespace chordzimmer
     {
         preparedSampleRate.store (sampleRate);
         generated.ensureSize (output.capacity * 4);
+        synth.setSampleRate (sampleRate);           // the audio isn't running: no race
+        synthReset.store (false);
         engine.requestReset();
     }
 
     void ChordZimmerProcessor::releaseResources()
     {
         notePreviewsEnd.store (true);
+        synthReset.store (true);
         engine.requestReset();
     }
 
@@ -75,6 +84,7 @@ namespace chordzimmer
     void ChordZimmerProcessor::reset()
     {
         notePreviewsEnd.store (true);
+        synthReset.store (true);
         engine.requestReset();
     }
 
@@ -122,6 +132,31 @@ namespace chordzimmer
             }
         }
         return t;
+    }
+
+    // 1.13: the built-in sound plays what goes out, each message at its own sample, so it
+    // sounds as an instrument after ChordZimmer would. Bypassed, it fades out (Synth.h).
+    void ChordZimmerProcessor::playSound (juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& midi, bool bypassed) noexcept
+    {
+        if (synthReset.exchange (false))
+            synth.reset();
+        synth.setPatch (bypassed ? SynthPatch::Off : snapshot.sound());
+        synth.setLevel (snapshot.soundGain());
+        const int numSamples = buffer.getNumSamples();
+        if (buffer.getNumChannels() < 1 || numSamples <= 0)
+            return;
+        float* left = buffer.getWritePointer (0);
+        float* right = buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) : left;
+        int done = 0;
+        for (const auto meta : midi)
+        {
+            const int at = juce::jlimit (done, numSamples, meta.samplePosition);
+            synth.render (left, right, done, at);
+            done = at;
+            if (meta.numBytes <= 3)
+                synth.handle (meta.data, meta.numBytes);
+        }
+        synth.render (left, right, done, numSamples);
     }
 
     void ChordZimmerProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -216,6 +251,7 @@ namespace chordzimmer
         // buffer, and the next block would allocate.
         midi.clear();
         midi.addEvents (generated, 0, -1, 0);
+        playSound (buffer, midi, bypassed);
 
         lastTransport = transport;
         if (transport.playing)
@@ -1099,17 +1135,23 @@ namespace chordzimmer
         dropAnalyse (tree);
 
         pendingProgram = -1;              // a restore replaces a program change still waiting
+        // 1.13: a state saved before the built-in sound has no Sound; APVTS then sets it to its
+        // default (Off) as it adds the missing child, so the Standalone sets Keys again below.
+        const bool savedSound = tree.getChildWithProperty ("id", params::sound).hasProperty ("value");
         state.replaceState (tree);
 
         // APVTS leaves a parameter alone when its value rounds to the saved one (a bool a host
         // set to 0.3 is already "off"), so the host's raw value would survive the restore:
-        // set each saved one exactly. (APVTS adds a child without a value for a parameter the
-        // state doesn't have; that one keeps its value.)
+        // set each saved one exactly. (APVTS adds a child for a parameter the state doesn't have,
+        // which sets that one to its default: valueTreeChildAdded.)
         for (auto* p : getParameters())
             if (auto* param = dynamic_cast<juce::RangedAudioParameter*> (p))
                 if (const auto child = tree.getChildWithProperty ("id", param->paramID); child.hasProperty ("value"))
                     if (const float v = param->convertTo0to1 ((float) (double) child.getProperty ("value")); std::abs (param->getValue() - v) > 1.0e-6f)
                         param->setValueNotifyingHost (v);
+        if (! savedSound && wrapperType == wrapperType_Standalone)
+            if (auto* p = state.getParameter (params::sound))
+                p->setValueNotifyingHost (p->convertTo0to1 ((float) SynthPatch::Keys));
     }
 }
 

@@ -170,7 +170,7 @@ namespace chordzimmer::ui
 
         Bindings& bindings;
         juce::OwnedArray<ParamControl> controls;
-        std::array<Card, 4> cards;
+        std::array<Card, 5> cards;   // Strum, Velocity, Voicing, Keys in, Sound (1.13)
 
         static constexpr int titleHeight = 22, controlHeight = 40, gap = 8, margin = 12;
     };

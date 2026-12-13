@@ -64,7 +64,7 @@ namespace chordzimmer::params
 
     bool isPresetParameter (const juce::String& paramId)
     {
-        for (const char* excluded : { enable, testPattern, keyOctave, analyse, detect, play, testWorkspace, syncMode, loop, startBar, listen, link })
+        for (const char* excluded : { enable, testPattern, keyOctave, analyse, detect, play, testWorkspace, syncMode, loop, startBar, listen, link, sound, soundLevel })
             if (paramId == excluded)
                 return false;
         return true;
@@ -150,6 +150,11 @@ namespace chordzimmer::params
         // 1.8: Link (LinkHub.h). Appended, never reordered.
         layout.add (std::make_unique<AudioParameterChoice> (id (link), "Link",
                                                             names (numLinkGroups + 1, [] (int i) { return linkName (i); }), 1));
+
+        // 1.13: the built-in sound (Synth.h). Appended, never reordered.
+        layout.add (std::make_unique<AudioParameterChoice> (id (sound), "Sound",
+                                                            names (numSynthPatches, [] (int i) { return juce::String (synthPatchName ((SynthPatch) i)); }), 0));
+        layout.add (percent (soundLevel, "Sound level", 80.0f));
         return layout;
     }
 
@@ -172,6 +177,8 @@ namespace chordzimmer::params
           startBarParam (state.getRawParameterValue (params::startBar)),
           listenParam (state.getRawParameterValue (params::listen)),
           linkParam (state.getRawParameterValue (params::link)),
+          soundParam (state.getRawParameterValue (params::sound)),
+          soundLevelParam (state.getRawParameterValue (params::soundLevel)),
           fxStack (state.getRawParameterValue (params::stack)),
           fxStrum (state.getRawParameterValue (params::strum)),
           fxStrumRate (state.getRawParameterValue (params::strumRate)),
@@ -221,6 +228,13 @@ namespace chordzimmer::params
     bool Snapshot::testWorkspace() const noexcept { return on (testWorkspaceParam); }
     bool Snapshot::listening() const noexcept { return on (listenParam); }
     int Snapshot::link() const noexcept { return choice (linkParam, numLinkGroups + 1); }
+    SynthPatch Snapshot::sound() const noexcept { return (SynthPatch) choice (soundParam, numSynthPatches); }
+    float Snapshot::soundGain() const noexcept
+    {
+        const float pct = soundLevelParam->load();
+        const float l = std::isfinite (pct) ? juce::jlimit (0.0f, 1.0f, pct / 100.0f) : 0.0f;
+        return l * l;
+    }
 
     int Snapshot::key() const noexcept { return juce::jlimit (0, numKeys - 1, whole (keyParam)); }
 

@@ -74,7 +74,7 @@ namespace chordzimmer
         bool acceptsMidi() const override { return true; }
         bool producesMidi() const override { return true; }
         bool isMidiEffect() const override { return false; }
-        double getTailLengthSeconds() const override { return 0.0; }
+        double getTailLengthSeconds() const override { return 2.0; }   // the Pad's release (1.13)
 
         // The factory presets (Init first).
         int getNumPrograms() override;
@@ -305,6 +305,11 @@ namespace chordzimmer
         NoteBits sounding {}, keysDown {}, performing {};
         BlockEvents output;
         juce::MidiBuffer generated;
+
+        // The built-in sound (1.13): plays the block's outgoing MIDI into the audio buffer.
+        Synth synth;
+        std::atomic<bool> synthReset { false };      // reset() / releaseResources(): silence it
+        void playSound (juce::AudioBuffer<float>&, const juce::MidiBuffer&, bool bypassed) noexcept;
 
         std::atomic<double> preparedSampleRate { 44100.0 };
         Transport lastTransport;
