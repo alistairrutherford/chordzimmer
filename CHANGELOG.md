@@ -2,6 +2,9 @@
 
 ## 1.12.0 (2026-12-13): melody lanes
 
+Published as a GitHub release, as a universal macOS zip with both plug-ins and the Standalone
+(signed ad hoc, not notarized).
+
 - **Four melody lanes**: tabs 1–4 beside Drag melody pick the lane the piano roll edits. The other
   lanes show faintly in their tab's colour, and the hover text names a faint note's lane; a click
   there adds to the lane picked. A tab with notes has a dot; its hover text gives the count and
