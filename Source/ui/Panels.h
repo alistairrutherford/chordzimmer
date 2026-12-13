@@ -170,7 +170,8 @@ namespace chordzimmer::ui
 
         Bindings& bindings;
         juce::OwnedArray<ParamControl> controls;
-        std::array<Card, 5> cards;   // Strum, Velocity, Voicing, Keys in, Sound (1.13)
+        std::array<Card, 5> cards;
+        bool soundShown = true;     // 1.14: not in the AU, a MIDI FX whose audio Logic ignores   // Strum, Velocity, Voicing, Keys in, Sound (1.13)
 
         static constexpr int titleHeight = 22, controlHeight = 40, gap = 8, margin = 12;
     };

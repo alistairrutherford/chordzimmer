@@ -14,6 +14,7 @@
 			);
 			dependencies = (
 				9E7DC3671C6EDD243FBE0CA1,
+				BFDF195EC10CCE50BAC23E19,
 				048ADC07CE2BEF2D0228572D,
 				EC5562BC4E7C5459C501606B,
 				F74C1C332FE2B8377B13FE22,
@@ -25,6 +26,7 @@
 
 /* Begin PBXBuildFile section */
 		0C8078718D2884F544FF5266 /* include_juce_gui_basics_4.cpp */ = {isa = PBXBuildFile; fileRef = ACAB308CBBA013A0F1064C51; };
+		0D89C095802FF5798E94D8FF /* AudioUnit.framework */ = {isa = PBXBuildFile; fileRef = 4F52175DD1DB314670082EC4; };
 		154E997EA384B8EBBF2B864C /* include_juce_gui_basics_3.cpp */ = {isa = PBXBuildFile; fileRef = C6476B96D625243701A17178; };
 		2718EC4B1734F6BC4D305CB0 /* BinaryData.cpp */ = {isa = PBXBuildFile; fileRef = 628446B5462ADC05C6B02020; };
 		273331C3F3C2E70DC1EBEFD1 /* Keyboards.cpp */ = {isa = PBXBuildFile; fileRef = C1F4672DD6999A5F86643E99; };
@@ -33,8 +35,10 @@
 		368655E1E33C915EDEA6846C /* juce_VST3ManifestHelper.cpp */ = {isa = PBXBuildFile; fileRef = E317C1CF08D005BD16740D63; settings = { COMPILER_FLAGS = "-w -DJUCE_SKIP_PRECOMPILED_HEADER"; }; };
 		3A56EAF36687C88769A4CD8E /* NavigatorBar.cpp */ = {isa = PBXBuildFile; fileRef = 7DF72F9B8F58331723843743; };
 		4257095C939EAE7DB18C833F /* RecentFilesMenuTemplate.nib */ = {isa = PBXBuildFile; fileRef = 9A0D2687F9D6550C895C34E7; };
+		52F1C827B0FDC8EE10D651EE /* include_juce_audio_plugin_client_AU_1.mm */ = {isa = PBXBuildFile; fileRef = A1E521F3B83C1BCADE3C3705; };
 		58F0761C0D040FA634F7D16E /* include_juce_audio_plugin_client_VST3.mm */ = {isa = PBXBuildFile; fileRef = 4133C3238D3AF90E8191E171; };
 		6085CCF7630FF3C58633C1EA /* include_juce_audio_processors_headless_lv2_libs.cpp */ = {isa = PBXBuildFile; fileRef = E2D139EB8E5FA50884453071; };
+		619E872655756CB26C6CF163 /* include_juce_audio_plugin_client_AU_2.mm */ = {isa = PBXBuildFile; fileRef = 563701F15740D9DF1858FF24; };
 		63C044DA231B6EF1EA4613D7 /* CoreAudio.framework */ = {isa = PBXBuildFile; fileRef = 45AE19CCA08B48C5E9C15E19; };
 		646A96FBCFE984CC83CC6386 /* MatchPanel.cpp */ = {isa = PBXBuildFile; fileRef = 573862D61CFC562B38A0F09D; };
 		6705BAA04445BA862D5D9327 /* include_juce_audio_processors_headless_ara.cpp */ = {isa = PBXBuildFile; fileRef = 566663853B6D0CE4E9A87BBC; };
@@ -83,6 +87,7 @@
 		EB4D6ABA5BEC0123681B3DE9 /* Metal.framework */ = {isa = PBXBuildFile; fileRef = BE79D3523E77052AED37FCAD; settings = { ATTRIBUTES = (Weak, ); }; };
 		EFEBBF043E72ABFCD345B2F2 /* TimelinePanel.cpp */ = {isa = PBXBuildFile; fileRef = 530C5821EA86FBCF2928D51B; };
 		F07EBAE7837E2E25E791DFA3 /* include_juce_graphics_Sheenbidi.c */ = {isa = PBXBuildFile; fileRef = BEA743DC9B241329784356AB; };
+		F18334ABC50AA3B3DE404482 /* AU */ = {isa = PBXBuildFile; fileRef = 1B11DEB20A7B05C4FEF6D3A7; };
 		FF98579CDA348B4EE7D1313C /* PalettePanel.cpp */ = {isa = PBXBuildFile; fileRef = 19206889C423E693753B0CDB; };
 		FFB14BC61B831D00B8BE18F7 /* include_juce_core_CompilationTime.cpp */ = {isa = PBXBuildFile; fileRef = D8C023023CAE94EA27EEE58E; };
 /* End PBXBuildFile section */
@@ -100,6 +105,8 @@
 		18286A4EF201C12435EFAE74 /* ChordFx.h */ /* ChordFx.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = ChordFx.h; path = ../../Source/core/engine/ChordFx.h; sourceTree = SOURCE_ROOT; };
 		19206889C423E693753B0CDB /* PalettePanel.cpp */ /* PalettePanel.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = PalettePanel.cpp; path = ../../Source/ui/PalettePanel.cpp; sourceTree = SOURCE_ROOT; };
 		194D69706C4BD91DAFE34A4E /* CoreAudioKit.framework */ /* CoreAudioKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreAudioKit.framework; path = System/Library/Frameworks/CoreAudioKit.framework; sourceTree = SDKROOT; };
+		19ACC76B186C1EF1FE776B0A /* Info-AU.plist */ /* Info-AU.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info-AU.plist"; path = "Info-AU.plist"; sourceTree = SOURCE_ROOT; };
+		1B11DEB20A7B05C4FEF6D3A7 /* AU */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ChordZimmer.component; sourceTree = BUILT_PRODUCTS_DIR; };
 		1D6931EA98141AE5FD66B26E /* include_juce_audio_utils.mm */ /* include_juce_audio_utils.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = include_juce_audio_utils.mm; path = ../../JuceLibraryCode/include_juce_audio_utils.mm; sourceTree = SOURCE_ROOT; };
 		1E9D51F525985A04526EABF0 /* CircleOfFifths.h */ /* CircleOfFifths.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = CircleOfFifths.h; path = ../../Source/core/theory/CircleOfFifths.h; sourceTree = SOURCE_ROOT; };
 		20DBC7F468A2257A61ECB459 /* Theme.h */ /* Theme.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = Theme.h; path = ../../Source/ui/Theme.h; sourceTree = SOURCE_ROOT; };
@@ -135,10 +142,12 @@
 		4C606E6E3B3FD7E3949E4482 /* juce_graphics */ /* juce_graphics */ = {isa = PBXFileReference; lastKnownFileType = folder; name = juce_graphics; path = /Users/alistairrutherford/Development/JUCE/modules/juce_graphics; sourceTree = "<absolute>"; };
 		4E94520A0A63179B69CC914C /* include_juce_graphics.mm */ /* include_juce_graphics.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = include_juce_graphics.mm; path = ../../JuceLibraryCode/include_juce_graphics.mm; sourceTree = SOURCE_ROOT; };
 		4F0C94DCDCC185533D75EEC8 /* include_juce_gui_basics_2.cpp */ /* include_juce_gui_basics_2.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = include_juce_gui_basics_2.cpp; path = ../../JuceLibraryCode/include_juce_gui_basics_2.cpp; sourceTree = SOURCE_ROOT; };
+		4F52175DD1DB314670082EC4 /* AudioUnit.framework */ /* AudioUnit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AudioUnit.framework; path = System/Library/Frameworks/AudioUnit.framework; sourceTree = SDKROOT; };
 		513D04BC5DE8C5FDDF597B61 /* Info-VST3_Manifest_Helper.plist */ /* Info-VST3_Manifest_Helper.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info-VST3_Manifest_Helper.plist"; path = "Info-VST3_Manifest_Helper.plist"; sourceTree = SOURCE_ROOT; };
 		51409796221D1B301BF6E529 /* PresetManager.h */ /* PresetManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = PresetManager.h; path = ../../Source/plugin/PresetManager.h; sourceTree = SOURCE_ROOT; };
 		530C5821EA86FBCF2928D51B /* TimelinePanel.cpp */ /* TimelinePanel.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = TimelinePanel.cpp; path = ../../Source/ui/TimelinePanel.cpp; sourceTree = SOURCE_ROOT; };
 		531F26380BC4B820D4EE6535 /* juce_events */ /* juce_events */ = {isa = PBXFileReference; lastKnownFileType = folder; name = juce_events; path = /Users/alistairrutherford/Development/JUCE/modules/juce_events; sourceTree = "<absolute>"; };
+		563701F15740D9DF1858FF24 /* include_juce_audio_plugin_client_AU_2.mm */ /* include_juce_audio_plugin_client_AU_2.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = include_juce_audio_plugin_client_AU_2.mm; path = ../../JuceLibraryCode/include_juce_audio_plugin_client_AU_2.mm; sourceTree = SOURCE_ROOT; };
 		566663853B6D0CE4E9A87BBC /* include_juce_audio_processors_headless_ara.cpp */ /* include_juce_audio_processors_headless_ara.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = include_juce_audio_processors_headless_ara.cpp; path = ../../JuceLibraryCode/include_juce_audio_processors_headless_ara.cpp; sourceTree = SOURCE_ROOT; };
 		573862D61CFC562B38A0F09D /* MatchPanel.cpp */ /* MatchPanel.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = MatchPanel.cpp; path = ../../Source/ui/MatchPanel.cpp; sourceTree = SOURCE_ROOT; };
 		5DEE7C52DAC0F96EDB56F4DD /* KeyListener.h */ /* KeyListener.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = KeyListener.h; path = ../../Source/core/engine/KeyListener.h; sourceTree = SOURCE_ROOT; };
@@ -180,6 +189,7 @@
 		9F6B6EF9BFFCC784553B7B54 /* PresetBar.h */ /* PresetBar.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = PresetBar.h; path = ../../Source/ui/PresetBar.h; sourceTree = SOURCE_ROOT; };
 		A07E5EAE7EE3302B63FCD9C0 /* ParamControl.cpp */ /* ParamControl.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = ParamControl.cpp; path = ../../Source/ui/ParamControl.cpp; sourceTree = SOURCE_ROOT; };
 		A17CA6DEE027137991D035D5 /* Info-Standalone_Plugin.plist */ /* Info-Standalone_Plugin.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info-Standalone_Plugin.plist"; path = "Info-Standalone_Plugin.plist"; sourceTree = SOURCE_ROOT; };
+		A1E521F3B83C1BCADE3C3705 /* include_juce_audio_plugin_client_AU_1.mm */ /* include_juce_audio_plugin_client_AU_1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = include_juce_audio_plugin_client_AU_1.mm; path = ../../JuceLibraryCode/include_juce_audio_plugin_client_AU_1.mm; sourceTree = SOURCE_ROOT; };
 		A3E39E9FEABA1771C95A84B7 /* include_juce_graphics_Harfbuzz.cpp */ /* include_juce_graphics_Harfbuzz.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = include_juce_graphics_Harfbuzz.cpp; path = ../../JuceLibraryCode/include_juce_graphics_Harfbuzz.cpp; sourceTree = SOURCE_ROOT; };
 		A41BDF5DA04A68762FAE77F5 /* ChordSets.h */ /* ChordSets.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = ChordSets.h; path = ../../Source/core/model/ChordSets.h; sourceTree = SOURCE_ROOT; };
 		A65438E72581383694ACDB88 /* include_juce_audio_processors_headless.mm */ /* include_juce_audio_processors_headless.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = include_juce_audio_processors_headless.mm; path = ../../JuceLibraryCode/include_juce_audio_processors_headless.mm; sourceTree = SOURCE_ROOT; };
@@ -262,6 +272,28 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		80C6E9BBA500A349FA75402F = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0D89C095802FF5798E94D8FF,
+				6EC496BA5805934932BDE126,
+				7F488C6BC16BA4EEAE7C7DF8,
+				76DB688CBAE7A3239939392B,
+				63C044DA231B6EF1EA4613D7,
+				CA6E829732BB53BD5702BCC8,
+				C414C14F06A327DC52C3DF41,
+				B0F7AA100B43634262CEB0CD,
+				C7518ECDAF207CE80FFC7236,
+				E286E3CD0FB09E342E4DE72B,
+				E0A9DA4C32D07AD4126B8006,
+				2CA7527E523FC1A3EF2CF9ED,
+				AD3F94616619596E2401A8B4,
+				EB4D6ABA5BEC0123681B3DE9,
+				CA66C86CA313E4BC4DFC74C0,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B8FAD3B86C4AC4F4A067FE95 = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -327,6 +359,8 @@
 				B7A4C3DC5F715ECF765E0F4B,
 				1595CCB0097F67C8D331DD81,
 				0EA755B43B7E415F442C868F,
+				A1E521F3B83C1BCADE3C3705,
+				563701F15740D9DF1858FF24,
 				43F3B05613C5D4A2702F7480,
 				4133C3238D3AF90E8191E171,
 				90E4ED63D8979A595EAFCFFB,
@@ -367,6 +401,7 @@
 			isa = PBXGroup;
 			children = (
 				7CD4E5FB199EE312B24608D6,
+				19ACC76B186C1EF1FE776B0A,
 				A17CA6DEE027137991D035D5,
 				513D04BC5DE8C5FDDF597B61,
 				9A0D2687F9D6550C895C34E7,
@@ -426,6 +461,7 @@
 		61BCBE74DCC825E3F8783557 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
+				4F52175DD1DB314670082EC4,
 				98FF8B17DA1B1B263367C9EF,
 				244FFC88E3C3EEA9E3CC12D9,
 				BB8A94E7030F37D2045B5FF5,
@@ -468,6 +504,7 @@
 			isa = PBXGroup;
 			children = (
 				EABA8AE8E10A908493B045EB,
+				1B11DEB20A7B05C4FEF6D3A7,
 				D15A79273C226A3528D1ACF1,
 				BB8DCF5C7C27F9A3C722C12E,
 				D5F530345FDF273A3D94BC44,
@@ -622,6 +659,26 @@
 			productReference = D5F530345FDF273A3D94BC44;
 			productType = "com.apple.product-type.tool";
 		};
+		A57CB84169B0D45A4EC36F11 /* ChordZimmer - AU */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E056041CAA2BF5903C551290;
+			buildPhases = (
+				0F241FB253A4E4608CD4A313,
+				E790AF48E0E4DB95F5AA9022,
+				80C6E9BBA500A349FA75402F,
+				8FD1C83DA21FD24E4C81F359,
+				C79E91287E2DD24006BC12CB,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7E9FC1307E31D37AB2C622B4,
+			);
+			name = "ChordZimmer - AU";
+			productName = ChordZimmer;
+			productReference = 1B11DEB20A7B05C4FEF6D3A7;
+			productType = "com.apple.product-type.bundle";
+		};
 		B81AA5028F82D7921EAE6317 /* ChordZimmer - Shared Code */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 32771BC87938284A760ED7A5;
@@ -692,6 +749,28 @@
 						};
 					};
 					95940BA5A09766812DF61426 = {
+						SystemCapabilities = {
+							com.apple.ApplicationGroups.iOS = {
+								enabled = 0;
+							};
+							com.apple.HardenedRuntime = {
+								enabled = 0;
+							};
+							com.apple.InAppPurchase = {
+								enabled = 0;
+							};
+							com.apple.InterAppAudio = {
+								enabled = 0;
+							};
+							com.apple.Push = {
+								enabled = 0;
+							};
+							com.apple.Sandbox = {
+								enabled = 0;
+							};
+						};
+					};
+					A57CB84169B0D45A4EC36F11 = {
 						SystemCapabilities = {
 							com.apple.ApplicationGroups.iOS = {
 								enabled = 0;
@@ -794,6 +873,7 @@
 			targets = (
 				E78DDE7A1C469737BD420F23,
 				E50EE9AA4606AEE7B2362F6A,
+				A57CB84169B0D45A4EC36F11,
 				23DBC38B112E366B0714CBCF,
 				B81AA5028F82D7921EAE6317,
 				95940BA5A09766812DF61426,
@@ -802,6 +882,14 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		0F241FB253A4E4608CD4A313 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4257095C939EAE7DB18C833F,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		C6BB763B88648BB93BB210CB = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -854,6 +942,17 @@
 			shellPath = /bin/sh;
 			shellScript = "set -euo pipefail\n\necho Signing Identity:	${EXPANDED_CODE_SIGN_IDENTITY_NAME:-${CODE_SIGN_IDENTITY}}\n\nentitlementsFile=\"${TARGET_TEMP_DIR}/${FULL_PRODUCT_NAME}.xcent\"\n\nif [[ ! -f \"${entitlementsFile}\" ]]; then\n  entitlementsFile=\"\"\nfi\n\necho Entitlements File:	${entitlementsFile:-None}\necho\necho Running codesign --force --sign \\\"${EXPANDED_CODE_SIGN_IDENTITY:-${CODE_SIGN_IDENTITY}}\\\" --verbose=4 --timestamp  ${entitlementsFile:+--entitlements \\\"${entitlementsFile}\\\"} --generate-entitlement-der \\\"${CODESIGNING_FOLDER_PATH}\\\"\ncodesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY:-${CODE_SIGN_IDENTITY}}\" --verbose=4 --timestamp  ${entitlementsFile:+--entitlements \"${entitlementsFile}\"} --generate-entitlement-der \"${CODESIGNING_FOLDER_PATH}\"\necho\necho Running codesign --verify --deep --verbose=4 \\\"${CODESIGNING_FOLDER_PATH}\\\"\ncodesign --verify --deep --verbose=4 \"${CODESIGNING_FOLDER_PATH}\"\n";
 		};
+		8FD1C83DA21FD24E4C81F359 /* Sign Target */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			name = "Sign Target";
+			alwaysOutOfDate = 1;
+			shellPath = /bin/sh;
+			shellScript = "set -euo pipefail\n\necho Signing Identity:	${EXPANDED_CODE_SIGN_IDENTITY_NAME:-${CODE_SIGN_IDENTITY}}\n\nentitlementsFile=\"${TARGET_TEMP_DIR}/${FULL_PRODUCT_NAME}.xcent\"\n\nif [[ ! -f \"${entitlementsFile}\" ]]; then\n  entitlementsFile=\"\"\nfi\n\necho Entitlements File:	${entitlementsFile:-None}\necho\necho Running codesign --force --sign \\\"${EXPANDED_CODE_SIGN_IDENTITY:-${CODE_SIGN_IDENTITY}}\\\" --verbose=4 --timestamp  ${entitlementsFile:+--entitlements \\\"${entitlementsFile}\\\"} --generate-entitlement-der \\\"${CODESIGNING_FOLDER_PATH}\\\"\ncodesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY:-${CODE_SIGN_IDENTITY}}\" --verbose=4 --timestamp  ${entitlementsFile:+--entitlements \"${entitlementsFile}\"} --generate-entitlement-der \"${CODESIGNING_FOLDER_PATH}\"\necho\necho Running codesign --verify --deep --verbose=4 \\\"${CODESIGNING_FOLDER_PATH}\\\"\ncodesign --verify --deep --verbose=4 \"${CODESIGNING_FOLDER_PATH}\"\n";
+		};
 		A68749F8AB97864101F437D5 /* Create VST3 Manifest */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -875,6 +974,17 @@
 			alwaysOutOfDate = 1;
 			shellPath = /bin/sh;
 			shellScript = "set -euo pipefail\n\necho Signing Identity:	${EXPANDED_CODE_SIGN_IDENTITY_NAME:-${CODE_SIGN_IDENTITY}}\n\nentitlementsFile=\"${TARGET_TEMP_DIR}/${FULL_PRODUCT_NAME}.xcent\"\n\nif [[ ! -f \"${entitlementsFile}\" ]]; then\n  entitlementsFile=\"\"\nfi\n\necho Entitlements File:	${entitlementsFile:-None}\necho\necho Running codesign --force --sign \\\"${EXPANDED_CODE_SIGN_IDENTITY:-${CODE_SIGN_IDENTITY}}\\\" --verbose=4 --timestamp  ${entitlementsFile:+--entitlements \\\"${entitlementsFile}\\\"} --generate-entitlement-der \\\"${CODESIGNING_FOLDER_PATH}\\\"\ncodesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY:-${CODE_SIGN_IDENTITY}}\" --verbose=4 --timestamp  ${entitlementsFile:+--entitlements \"${entitlementsFile}\"} --generate-entitlement-der \"${CODESIGNING_FOLDER_PATH}\"\necho\necho Running codesign --verify --deep --verbose=4 \\\"${CODESIGNING_FOLDER_PATH}\\\"\ncodesign --verify --deep --verbose=4 \"${CODESIGNING_FOLDER_PATH}\"\n";
+		};
+		C79E91287E2DD24006BC12CB /* Install Target */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			name = "Install Target";
+			alwaysOutOfDate = 1;
+			shellPath = /bin/sh;
+			shellScript = "set -euo pipefail\n\nif [[ \"${CONFIGURATION}\" == \"Debug\" ]]; then\n  destinationPath=\"${HOME}/Library/Audio/Plug-Ins/Components/$(basename \"${TARGET_BUILD_DIR}/${WRAPPER_NAME:-${EXECUTABLE_NAME}}\")\"\nfi\n\nif [[ \"${CONFIGURATION}\" == \"Release\" ]]; then\n  destinationPath=\"${HOME}/Library/Audio/Plug-Ins/Components/$(basename \"${TARGET_BUILD_DIR}/${WRAPPER_NAME:-${EXECUTABLE_NAME}}\")\"\nfi\n\nif [[ -n \"${destinationPath-}\" ]]; then\n  echo Running rm -rf \\\"${destinationPath}\\\"\n  rm -rf \"${destinationPath}\"\n  echo Running ditto \\\"${TARGET_BUILD_DIR}/${WRAPPER_NAME:-${EXECUTABLE_NAME}}\\\" \\\"${destinationPath}\\\"\n  ditto \"${TARGET_BUILD_DIR}/${WRAPPER_NAME:-${EXECUTABLE_NAME}}\" \"${destinationPath}\"\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -949,6 +1059,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E790AF48E0E4DB95F5AA9022 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				52F1C827B0FDC8EE10D651EE,
+				619E872655756CB26C6CF163,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -964,9 +1083,17 @@
 			isa = PBXTargetDependency;
 			target = B81AA5028F82D7921EAE6317;
 		};
+		7E9FC1307E31D37AB2C622B4 = {
+			isa = PBXTargetDependency;
+			target = B81AA5028F82D7921EAE6317;
+		};
 		9E7DC3671C6EDD243FBE0CA1 = {
 			isa = PBXTargetDependency;
 			target = E50EE9AA4606AEE7B2362F6A;
+		};
+		BFDF195EC10CCE50BAC23E19 = {
+			isa = PBXTargetDependency;
+			target = A57CB84169B0D45A4EC36F11;
 		};
 		EC5562BC4E7C5459C501606B = {
 			isa = PBXTargetDependency;
@@ -1042,13 +1169,13 @@
 					"JucePlugin_ProducesMidiOutput=1",
 					"JucePlugin_IsMidiEffect=0",
 					"JucePlugin_EditorRequiresKeyboardFocus=0",
-					"JucePlugin_Version=1.13.0",
-					"JucePlugin_VersionCode=0x10d00",
-					"JucePlugin_VersionString=\\\"1.13.0\\\"",
+					"JucePlugin_Version=1.14.0",
+					"JucePlugin_VersionCode=0x10e00",
+					"JucePlugin_VersionString=\\\"1.14.0\\\"",
 					"JucePlugin_VSTUniqueID=JucePlugin_PluginCode",
 					"JucePlugin_VSTCategory=kPlugCategSynth",
 					"JucePlugin_Vst3Category=\\\"Instrument|Tools\\\"",
-					"JucePlugin_AUMainType=\\'aumu\\'",
+					"JucePlugin_AUMainType=\\'aumi\\'",
 					"JucePlugin_AUSubType=JucePlugin_PluginCode",
 					"JucePlugin_AUExportPrefix=ChordZimmerAU",
 					"JucePlugin_AUExportPrefixQuoted=\\\"ChordZimmerAU\\\"",
@@ -1068,12 +1195,12 @@
 					"JucePlugin_ARAContentTypes=0",
 					"JucePlugin_ARATransformationFlags=0",
 					"JucePlugin_ARAFactoryID=\\\"com.AlistairRutherford.ChordZimmer.factory\\\"",
-					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.13.0\\\"",
+					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.14.0\\\"",
 					"JucePlugin_ARACompatibleArchiveIDs=\\\"\\\"",
 					"JUCE_STANDALONE_APPLICATION=JucePlugin_Build_Standalone",
 					"JUCER_XCODE_MAC_F6D2F4CF=1",
-					"JUCE_APP_VERSION=1.13.0",
-					"JUCE_APP_VERSION_HEX=0x10d00",
+					"JUCE_APP_VERSION=1.14.0",
+					"JUCE_APP_VERSION_HEX=0x10e00",
 				);
 				GCC_VERSION = com.apple.compilers.llvm.clang.1_0;
 				HEADER_SEARCH_PATHS = (
@@ -1138,7 +1265,7 @@
 					"JUCE_WEB_BROWSER=0",
 					"JucePlugin_Build_VST=0",
 					"JucePlugin_Build_VST3=1",
-					"JucePlugin_Build_AU=0",
+					"JucePlugin_Build_AU=1",
 					"JucePlugin_Build_AUv3=0",
 					"JucePlugin_Build_AAX=0",
 					"JucePlugin_Build_Standalone=1",
@@ -1158,13 +1285,13 @@
 					"JucePlugin_ProducesMidiOutput=1",
 					"JucePlugin_IsMidiEffect=0",
 					"JucePlugin_EditorRequiresKeyboardFocus=0",
-					"JucePlugin_Version=1.13.0",
-					"JucePlugin_VersionCode=0x10d00",
-					"JucePlugin_VersionString=\\\"1.13.0\\\"",
+					"JucePlugin_Version=1.14.0",
+					"JucePlugin_VersionCode=0x10e00",
+					"JucePlugin_VersionString=\\\"1.14.0\\\"",
 					"JucePlugin_VSTUniqueID=JucePlugin_PluginCode",
 					"JucePlugin_VSTCategory=kPlugCategSynth",
 					"JucePlugin_Vst3Category=\\\"Instrument|Tools\\\"",
-					"JucePlugin_AUMainType=\\'aumu\\'",
+					"JucePlugin_AUMainType=\\'aumi\\'",
 					"JucePlugin_AUSubType=JucePlugin_PluginCode",
 					"JucePlugin_AUExportPrefix=ChordZimmerAU",
 					"JucePlugin_AUExportPrefixQuoted=\\\"ChordZimmerAU\\\"",
@@ -1184,12 +1311,12 @@
 					"JucePlugin_ARAContentTypes=0",
 					"JucePlugin_ARATransformationFlags=0",
 					"JucePlugin_ARAFactoryID=\\\"com.AlistairRutherford.ChordZimmer.factory\\\"",
-					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.13.0\\\"",
+					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.14.0\\\"",
 					"JucePlugin_ARACompatibleArchiveIDs=\\\"\\\"",
 					"JUCE_STANDALONE_APPLICATION=JucePlugin_Build_Standalone",
 					"JUCER_XCODE_MAC_F6D2F4CF=1",
-					"JUCE_APP_VERSION=1.13.0",
-					"JUCE_APP_VERSION_HEX=0x10d00",
+					"JUCE_APP_VERSION=1.14.0",
+					"JUCE_APP_VERSION_HEX=0x10e00",
 					"JUCE_SHARED_CODE=1",
 				);
 				GCC_VERSION = com.apple.compilers.llvm.clang.1_0;
@@ -1276,13 +1403,13 @@
 					"JucePlugin_ProducesMidiOutput=1",
 					"JucePlugin_IsMidiEffect=0",
 					"JucePlugin_EditorRequiresKeyboardFocus=0",
-					"JucePlugin_Version=1.13.0",
-					"JucePlugin_VersionCode=0x10d00",
-					"JucePlugin_VersionString=\\\"1.13.0\\\"",
+					"JucePlugin_Version=1.14.0",
+					"JucePlugin_VersionCode=0x10e00",
+					"JucePlugin_VersionString=\\\"1.14.0\\\"",
 					"JucePlugin_VSTUniqueID=JucePlugin_PluginCode",
 					"JucePlugin_VSTCategory=kPlugCategSynth",
 					"JucePlugin_Vst3Category=\\\"Instrument|Tools\\\"",
-					"JucePlugin_AUMainType=\\'aumu\\'",
+					"JucePlugin_AUMainType=\\'aumi\\'",
 					"JucePlugin_AUSubType=JucePlugin_PluginCode",
 					"JucePlugin_AUExportPrefix=ChordZimmerAU",
 					"JucePlugin_AUExportPrefixQuoted=\\\"ChordZimmerAU\\\"",
@@ -1302,12 +1429,12 @@
 					"JucePlugin_ARAContentTypes=0",
 					"JucePlugin_ARATransformationFlags=0",
 					"JucePlugin_ARAFactoryID=\\\"com.AlistairRutherford.ChordZimmer.factory\\\"",
-					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.13.0\\\"",
+					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.14.0\\\"",
 					"JucePlugin_ARACompatibleArchiveIDs=\\\"\\\"",
 					"JUCE_STANDALONE_APPLICATION=JucePlugin_Build_Standalone",
 					"JUCER_XCODE_MAC_F6D2F4CF=1",
-					"JUCE_APP_VERSION=1.13.0",
-					"JUCE_APP_VERSION_HEX=0x10d00",
+					"JUCE_APP_VERSION=1.14.0",
+					"JUCE_APP_VERSION_HEX=0x10e00",
 				);
 				GCC_VERSION = com.apple.compilers.llvm.clang.1_0;
 				HEADER_SEARCH_PATHS = (
@@ -1442,13 +1569,13 @@
 					"JucePlugin_ProducesMidiOutput=1",
 					"JucePlugin_IsMidiEffect=0",
 					"JucePlugin_EditorRequiresKeyboardFocus=0",
-					"JucePlugin_Version=1.13.0",
-					"JucePlugin_VersionCode=0x10d00",
-					"JucePlugin_VersionString=\\\"1.13.0\\\"",
+					"JucePlugin_Version=1.14.0",
+					"JucePlugin_VersionCode=0x10e00",
+					"JucePlugin_VersionString=\\\"1.14.0\\\"",
 					"JucePlugin_VSTUniqueID=JucePlugin_PluginCode",
 					"JucePlugin_VSTCategory=kPlugCategSynth",
 					"JucePlugin_Vst3Category=\\\"Instrument|Tools\\\"",
-					"JucePlugin_AUMainType=\\'aumu\\'",
+					"JucePlugin_AUMainType=\\'aumi\\'",
 					"JucePlugin_AUSubType=JucePlugin_PluginCode",
 					"JucePlugin_AUExportPrefix=ChordZimmerAU",
 					"JucePlugin_AUExportPrefixQuoted=\\\"ChordZimmerAU\\\"",
@@ -1468,12 +1595,12 @@
 					"JucePlugin_ARAContentTypes=0",
 					"JucePlugin_ARATransformationFlags=0",
 					"JucePlugin_ARAFactoryID=\\\"com.AlistairRutherford.ChordZimmer.factory\\\"",
-					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.13.0\\\"",
+					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.14.0\\\"",
 					"JucePlugin_ARACompatibleArchiveIDs=\\\"\\\"",
 					"JUCE_STANDALONE_APPLICATION=JucePlugin_Build_Standalone",
 					"JUCER_XCODE_MAC_F6D2F4CF=1",
-					"JUCE_APP_VERSION=1.13.0",
-					"JUCE_APP_VERSION_HEX=0x10d00",
+					"JUCE_APP_VERSION=1.14.0",
+					"JUCE_APP_VERSION_HEX=0x10e00",
 				);
 				GCC_VERSION = com.apple.compilers.llvm.clang.1_0;
 				GENERATE_PKGINFO_FILE = YES;
@@ -1562,13 +1689,13 @@
 					"JucePlugin_ProducesMidiOutput=1",
 					"JucePlugin_IsMidiEffect=0",
 					"JucePlugin_EditorRequiresKeyboardFocus=0",
-					"JucePlugin_Version=1.13.0",
-					"JucePlugin_VersionCode=0x10d00",
-					"JucePlugin_VersionString=\\\"1.13.0\\\"",
+					"JucePlugin_Version=1.14.0",
+					"JucePlugin_VersionCode=0x10e00",
+					"JucePlugin_VersionString=\\\"1.14.0\\\"",
 					"JucePlugin_VSTUniqueID=JucePlugin_PluginCode",
 					"JucePlugin_VSTCategory=kPlugCategSynth",
 					"JucePlugin_Vst3Category=\\\"Instrument|Tools\\\"",
-					"JucePlugin_AUMainType=\\'aumu\\'",
+					"JucePlugin_AUMainType=\\'aumi\\'",
 					"JucePlugin_AUSubType=JucePlugin_PluginCode",
 					"JucePlugin_AUExportPrefix=ChordZimmerAU",
 					"JucePlugin_AUExportPrefixQuoted=\\\"ChordZimmerAU\\\"",
@@ -1588,12 +1715,12 @@
 					"JucePlugin_ARAContentTypes=0",
 					"JucePlugin_ARATransformationFlags=0",
 					"JucePlugin_ARAFactoryID=\\\"com.AlistairRutherford.ChordZimmer.factory\\\"",
-					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.13.0\\\"",
+					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.14.0\\\"",
 					"JucePlugin_ARACompatibleArchiveIDs=\\\"\\\"",
 					"JUCE_STANDALONE_APPLICATION=JucePlugin_Build_Standalone",
 					"JUCER_XCODE_MAC_F6D2F4CF=1",
-					"JUCE_APP_VERSION=1.13.0",
-					"JUCE_APP_VERSION_HEX=0x10d00",
+					"JUCE_APP_VERSION=1.14.0",
+					"JUCE_APP_VERSION_HEX=0x10e00",
 				);
 				GCC_VERSION = com.apple.compilers.llvm.clang.1_0;
 				HEADER_SEARCH_PATHS = (
@@ -1677,13 +1804,13 @@
 					"JucePlugin_ProducesMidiOutput=1",
 					"JucePlugin_IsMidiEffect=0",
 					"JucePlugin_EditorRequiresKeyboardFocus=0",
-					"JucePlugin_Version=1.13.0",
-					"JucePlugin_VersionCode=0x10d00",
-					"JucePlugin_VersionString=\\\"1.13.0\\\"",
+					"JucePlugin_Version=1.14.0",
+					"JucePlugin_VersionCode=0x10e00",
+					"JucePlugin_VersionString=\\\"1.14.0\\\"",
 					"JucePlugin_VSTUniqueID=JucePlugin_PluginCode",
 					"JucePlugin_VSTCategory=kPlugCategSynth",
 					"JucePlugin_Vst3Category=\\\"Instrument|Tools\\\"",
-					"JucePlugin_AUMainType=\\'aumu\\'",
+					"JucePlugin_AUMainType=\\'aumi\\'",
 					"JucePlugin_AUSubType=JucePlugin_PluginCode",
 					"JucePlugin_AUExportPrefix=ChordZimmerAU",
 					"JucePlugin_AUExportPrefixQuoted=\\\"ChordZimmerAU\\\"",
@@ -1703,12 +1830,12 @@
 					"JucePlugin_ARAContentTypes=0",
 					"JucePlugin_ARATransformationFlags=0",
 					"JucePlugin_ARAFactoryID=\\\"com.AlistairRutherford.ChordZimmer.factory\\\"",
-					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.13.0\\\"",
+					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.14.0\\\"",
 					"JucePlugin_ARACompatibleArchiveIDs=\\\"\\\"",
 					"JUCE_STANDALONE_APPLICATION=JucePlugin_Build_Standalone",
 					"JUCER_XCODE_MAC_F6D2F4CF=1",
-					"JUCE_APP_VERSION=1.13.0",
-					"JUCE_APP_VERSION_HEX=0x10d00",
+					"JUCE_APP_VERSION=1.14.0",
+					"JUCE_APP_VERSION_HEX=0x10e00",
 				);
 				GCC_VERSION = com.apple.compilers.llvm.clang.1_0;
 				GENERATE_PKGINFO_FILE = YES;
@@ -1833,7 +1960,7 @@
 					"JUCE_WEB_BROWSER=0",
 					"JucePlugin_Build_VST=0",
 					"JucePlugin_Build_VST3=1",
-					"JucePlugin_Build_AU=0",
+					"JucePlugin_Build_AU=1",
 					"JucePlugin_Build_AUv3=0",
 					"JucePlugin_Build_AAX=0",
 					"JucePlugin_Build_Standalone=1",
@@ -1853,13 +1980,13 @@
 					"JucePlugin_ProducesMidiOutput=1",
 					"JucePlugin_IsMidiEffect=0",
 					"JucePlugin_EditorRequiresKeyboardFocus=0",
-					"JucePlugin_Version=1.13.0",
-					"JucePlugin_VersionCode=0x10d00",
-					"JucePlugin_VersionString=\\\"1.13.0\\\"",
+					"JucePlugin_Version=1.14.0",
+					"JucePlugin_VersionCode=0x10e00",
+					"JucePlugin_VersionString=\\\"1.14.0\\\"",
 					"JucePlugin_VSTUniqueID=JucePlugin_PluginCode",
 					"JucePlugin_VSTCategory=kPlugCategSynth",
 					"JucePlugin_Vst3Category=\\\"Instrument|Tools\\\"",
-					"JucePlugin_AUMainType=\\'aumu\\'",
+					"JucePlugin_AUMainType=\\'aumi\\'",
 					"JucePlugin_AUSubType=JucePlugin_PluginCode",
 					"JucePlugin_AUExportPrefix=ChordZimmerAU",
 					"JucePlugin_AUExportPrefixQuoted=\\\"ChordZimmerAU\\\"",
@@ -1879,12 +2006,12 @@
 					"JucePlugin_ARAContentTypes=0",
 					"JucePlugin_ARATransformationFlags=0",
 					"JucePlugin_ARAFactoryID=\\\"com.AlistairRutherford.ChordZimmer.factory\\\"",
-					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.13.0\\\"",
+					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.14.0\\\"",
 					"JucePlugin_ARACompatibleArchiveIDs=\\\"\\\"",
 					"JUCE_STANDALONE_APPLICATION=JucePlugin_Build_Standalone",
 					"JUCER_XCODE_MAC_F6D2F4CF=1",
-					"JUCE_APP_VERSION=1.13.0",
-					"JUCE_APP_VERSION_HEX=0x10d00",
+					"JUCE_APP_VERSION=1.14.0",
+					"JUCE_APP_VERSION_HEX=0x10e00",
 					"JUCE_SHARED_CODE=1",
 				);
 				GCC_VERSION = com.apple.compilers.llvm.clang.1_0;
@@ -1907,6 +2034,247 @@
 				SKIP_INSTALL = YES;
 				USE_HEADERMAP = NO;
 				VALID_ARCHS = "i386 x86_64 arm64 arm64e";
+			};
+			name = Debug;
+		};
+		9D7AE9E9D07B329246AC0C83 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_LINK_OBJC_RUNTIME = NO;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CONFIGURATION_BUILD_DIR = "$(PROJECT_DIR)/build/$(CONFIGURATION)";
+				DEAD_CODE_STRIPPING = YES;
+				DEPLOYMENT_POSTPROCESSING = NO;
+				EXCLUDED_ARCHS = "";
+				GCC_GENERATE_DEBUGGING_SYMBOLS = NO;
+				GCC_OPTIMIZATION_LEVEL = 3;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"_NDEBUG=1",
+					"NDEBUG=1",
+					"JUCE_PROJUCER_VERSION=0x8000e",
+					"JUCE_MODULE_AVAILABLE_juce_audio_basics=1",
+					"JUCE_MODULE_AVAILABLE_juce_audio_devices=1",
+					"JUCE_MODULE_AVAILABLE_juce_audio_formats=1",
+					"JUCE_MODULE_AVAILABLE_juce_audio_plugin_client=1",
+					"JUCE_MODULE_AVAILABLE_juce_audio_processors=1",
+					"JUCE_MODULE_AVAILABLE_juce_audio_processors_headless=1",
+					"JUCE_MODULE_AVAILABLE_juce_audio_utils=1",
+					"JUCE_MODULE_AVAILABLE_juce_core=1",
+					"JUCE_MODULE_AVAILABLE_juce_data_structures=1",
+					"JUCE_MODULE_AVAILABLE_juce_events=1",
+					"JUCE_MODULE_AVAILABLE_juce_graphics=1",
+					"JUCE_MODULE_AVAILABLE_juce_gui_basics=1",
+					"JUCE_MODULE_AVAILABLE_juce_gui_extra=1",
+					"JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1",
+					"JUCE_VST3_CAN_REPLACE_VST2=0",
+					"JUCE_USE_CURL=0",
+					"JUCE_STRICT_REFCOUNTEDPOINTER=1",
+					"JUCE_WEB_BROWSER=0",
+					"JucePlugin_Build_VST=0",
+					"JucePlugin_Build_VST3=0",
+					"JucePlugin_Build_AU=1",
+					"JucePlugin_Build_AUv3=0",
+					"JucePlugin_Build_AAX=0",
+					"JucePlugin_Build_Standalone=0",
+					"JucePlugin_Build_Unity=0",
+					"JucePlugin_Build_LV2=0",
+					"JucePlugin_Enable_IAA=0",
+					"JucePlugin_Enable_ARA=0",
+					"JucePlugin_Name=\\\"ChordZimmer\\\"",
+					"JucePlugin_Desc=\\\"A\\ chord\\ palette\\ by\\ degree\\ and\\ complexity,\\ borrowing\\ around\\ the\\ circle\\ of\\ fifths,\\ and\\ a\\ progression\\ timeline:\\ a\\ MIDI\\ chord\\ tool\\\"",
+					"JucePlugin_Manufacturer=\\\"Alistair\\ Rutherford\\\"",
+					"JucePlugin_ManufacturerWebsite=\\\"https://github.com/alistairrutherford/chordzimmer\\\"",
+					"JucePlugin_ManufacturerEmail=\\\"\\\"",
+					"JucePlugin_ManufacturerCode=0x41527574",
+					"JucePlugin_PluginCode=0x437a696d",
+					"JucePlugin_IsSynth=1",
+					"JucePlugin_WantsMidiInput=1",
+					"JucePlugin_ProducesMidiOutput=1",
+					"JucePlugin_IsMidiEffect=0",
+					"JucePlugin_EditorRequiresKeyboardFocus=0",
+					"JucePlugin_Version=1.14.0",
+					"JucePlugin_VersionCode=0x10e00",
+					"JucePlugin_VersionString=\\\"1.14.0\\\"",
+					"JucePlugin_VSTUniqueID=JucePlugin_PluginCode",
+					"JucePlugin_VSTCategory=kPlugCategSynth",
+					"JucePlugin_Vst3Category=\\\"Instrument|Tools\\\"",
+					"JucePlugin_AUMainType=\\'aumi\\'",
+					"JucePlugin_AUSubType=JucePlugin_PluginCode",
+					"JucePlugin_AUExportPrefix=ChordZimmerAU",
+					"JucePlugin_AUExportPrefixQuoted=\\\"ChordZimmerAU\\\"",
+					"JucePlugin_AUManufacturerCode=JucePlugin_ManufacturerCode",
+					"JucePlugin_CFBundleIdentifier=com.alistairrutherford.chordzimmer",
+					"JucePlugin_AAXIdentifier=com.AlistairRutherford.ChordZimmer",
+					"JucePlugin_AAXManufacturerCode=JucePlugin_ManufacturerCode",
+					"JucePlugin_AAXProductId=JucePlugin_PluginCode",
+					"JucePlugin_AAXCategory=2048",
+					"JucePlugin_AAXDisableBypass=0",
+					"JucePlugin_AAXDisableMultiMono=0",
+					"JucePlugin_IAAType=0x61757269",
+					"JucePlugin_IAASubType=JucePlugin_PluginCode",
+					"JucePlugin_IAAName=\\\"Alistair\\ Rutherford:\\ ChordZimmer\\\"",
+					"JucePlugin_VSTNumMidiInputs=16",
+					"JucePlugin_VSTNumMidiOutputs=16",
+					"JucePlugin_ARAContentTypes=0",
+					"JucePlugin_ARATransformationFlags=0",
+					"JucePlugin_ARAFactoryID=\\\"com.AlistairRutherford.ChordZimmer.factory\\\"",
+					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.14.0\\\"",
+					"JucePlugin_ARACompatibleArchiveIDs=\\\"\\\"",
+					"JUCE_STANDALONE_APPLICATION=JucePlugin_Build_Standalone",
+					"JUCER_XCODE_MAC_F6D2F4CF=1",
+					"JUCE_APP_VERSION=1.14.0",
+					"JUCE_APP_VERSION_HEX=0x10e00",
+				);
+				GCC_VERSION = com.apple.compilers.llvm.clang.1_0;
+				GENERATE_PKGINFO_FILE = YES;
+				HEADER_SEARCH_PATHS = (
+					"/Users/alistairrutherford/Development/JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK",
+					"$(SRCROOT)/../../JuceLibraryCode",
+					"/Users/alistairrutherford/Development/JUCE/modules",
+					"/Users/alistairrutherford/Development/JUCE/modules/juce_audio_plugin_client/AU",
+					"$(inherited)",
+				);
+				INFOPLIST_FILE = Info-AU.plist;
+				INFOPLIST_PREPROCESS = NO;
+				INSTALL_PATH = "$(HOME)/Library/Audio/Plug-Ins/Components";
+				LIBRARY_STYLE = Bundle;
+				LLVM_LTO = YES;
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MTL_HEADER_SEARCH_PATHS = "/Users/alistairrutherford/Development/JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK $(SRCROOT)/../../JuceLibraryCode /Users/alistairrutherford/Development/JUCE/modules /Users/alistairrutherford/Development/JUCE/modules/juce_audio_plugin_client/AU";
+				OTHER_CFLAGS = "$(inherited)";
+				OTHER_CPLUSPLUSFLAGS = "$(inherited)";
+				OTHER_LDFLAGS = "$(inherited) -bundle -lChordZimmer";
+				OTHER_REZFLAGS = "-d ppc_$ppc -d i386_$i386 -d ppc64_$ppc64 -d x86_64_$x86_64 -d arm64_$arm64 -I /System/Library/Frameworks/CoreServices.framework/Frameworks/CarbonCore.framework/Versions/A/Headers -I \"$(DEVELOPER_DIR)/Extras/CoreAudio/AudioUnits/AUPublic/AUBase\" -I \"$(DEVELOPER_DIR)/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/AudioUnit.framework/Headers\"";
+				PRODUCT_BUNDLE_IDENTIFIER = com.alistairrutherford.chordzimmer;
+				PRODUCT_NAME = "ChordZimmer";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				USE_HEADERMAP = NO;
+				VALID_ARCHS = "i386 x86_64 arm64 arm64e";
+				WRAPPER_EXTENSION = component;
+			};
+			name = Release;
+		};
+		A09B7280A3DE55F0D2D1E4C0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_LINK_OBJC_RUNTIME = NO;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CONFIGURATION_BUILD_DIR = "$(PROJECT_DIR)/build/$(CONFIGURATION)";
+				COPY_PHASE_STRIP = NO;
+				DEPLOYMENT_POSTPROCESSING = NO;
+				EXCLUDED_ARCHS = "";
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"_DEBUG=1",
+					"DEBUG=1",
+					"JUCE_PROJUCER_VERSION=0x8000e",
+					"JUCE_MODULE_AVAILABLE_juce_audio_basics=1",
+					"JUCE_MODULE_AVAILABLE_juce_audio_devices=1",
+					"JUCE_MODULE_AVAILABLE_juce_audio_formats=1",
+					"JUCE_MODULE_AVAILABLE_juce_audio_plugin_client=1",
+					"JUCE_MODULE_AVAILABLE_juce_audio_processors=1",
+					"JUCE_MODULE_AVAILABLE_juce_audio_processors_headless=1",
+					"JUCE_MODULE_AVAILABLE_juce_audio_utils=1",
+					"JUCE_MODULE_AVAILABLE_juce_core=1",
+					"JUCE_MODULE_AVAILABLE_juce_data_structures=1",
+					"JUCE_MODULE_AVAILABLE_juce_events=1",
+					"JUCE_MODULE_AVAILABLE_juce_graphics=1",
+					"JUCE_MODULE_AVAILABLE_juce_gui_basics=1",
+					"JUCE_MODULE_AVAILABLE_juce_gui_extra=1",
+					"JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1",
+					"JUCE_VST3_CAN_REPLACE_VST2=0",
+					"JUCE_USE_CURL=0",
+					"JUCE_STRICT_REFCOUNTEDPOINTER=1",
+					"JUCE_WEB_BROWSER=0",
+					"JucePlugin_Build_VST=0",
+					"JucePlugin_Build_VST3=0",
+					"JucePlugin_Build_AU=1",
+					"JucePlugin_Build_AUv3=0",
+					"JucePlugin_Build_AAX=0",
+					"JucePlugin_Build_Standalone=0",
+					"JucePlugin_Build_Unity=0",
+					"JucePlugin_Build_LV2=0",
+					"JucePlugin_Enable_IAA=0",
+					"JucePlugin_Enable_ARA=0",
+					"JucePlugin_Name=\\\"ChordZimmer\\\"",
+					"JucePlugin_Desc=\\\"A\\ chord\\ palette\\ by\\ degree\\ and\\ complexity,\\ borrowing\\ around\\ the\\ circle\\ of\\ fifths,\\ and\\ a\\ progression\\ timeline:\\ a\\ MIDI\\ chord\\ tool\\\"",
+					"JucePlugin_Manufacturer=\\\"Alistair\\ Rutherford\\\"",
+					"JucePlugin_ManufacturerWebsite=\\\"https://github.com/alistairrutherford/chordzimmer\\\"",
+					"JucePlugin_ManufacturerEmail=\\\"\\\"",
+					"JucePlugin_ManufacturerCode=0x41527574",
+					"JucePlugin_PluginCode=0x437a696d",
+					"JucePlugin_IsSynth=1",
+					"JucePlugin_WantsMidiInput=1",
+					"JucePlugin_ProducesMidiOutput=1",
+					"JucePlugin_IsMidiEffect=0",
+					"JucePlugin_EditorRequiresKeyboardFocus=0",
+					"JucePlugin_Version=1.14.0",
+					"JucePlugin_VersionCode=0x10e00",
+					"JucePlugin_VersionString=\\\"1.14.0\\\"",
+					"JucePlugin_VSTUniqueID=JucePlugin_PluginCode",
+					"JucePlugin_VSTCategory=kPlugCategSynth",
+					"JucePlugin_Vst3Category=\\\"Instrument|Tools\\\"",
+					"JucePlugin_AUMainType=\\'aumi\\'",
+					"JucePlugin_AUSubType=JucePlugin_PluginCode",
+					"JucePlugin_AUExportPrefix=ChordZimmerAU",
+					"JucePlugin_AUExportPrefixQuoted=\\\"ChordZimmerAU\\\"",
+					"JucePlugin_AUManufacturerCode=JucePlugin_ManufacturerCode",
+					"JucePlugin_CFBundleIdentifier=com.alistairrutherford.chordzimmer",
+					"JucePlugin_AAXIdentifier=com.AlistairRutherford.ChordZimmer",
+					"JucePlugin_AAXManufacturerCode=JucePlugin_ManufacturerCode",
+					"JucePlugin_AAXProductId=JucePlugin_PluginCode",
+					"JucePlugin_AAXCategory=2048",
+					"JucePlugin_AAXDisableBypass=0",
+					"JucePlugin_AAXDisableMultiMono=0",
+					"JucePlugin_IAAType=0x61757269",
+					"JucePlugin_IAASubType=JucePlugin_PluginCode",
+					"JucePlugin_IAAName=\\\"Alistair\\ Rutherford:\\ ChordZimmer\\\"",
+					"JucePlugin_VSTNumMidiInputs=16",
+					"JucePlugin_VSTNumMidiOutputs=16",
+					"JucePlugin_ARAContentTypes=0",
+					"JucePlugin_ARATransformationFlags=0",
+					"JucePlugin_ARAFactoryID=\\\"com.AlistairRutherford.ChordZimmer.factory\\\"",
+					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.14.0\\\"",
+					"JucePlugin_ARACompatibleArchiveIDs=\\\"\\\"",
+					"JUCE_STANDALONE_APPLICATION=JucePlugin_Build_Standalone",
+					"JUCER_XCODE_MAC_F6D2F4CF=1",
+					"JUCE_APP_VERSION=1.14.0",
+					"JUCE_APP_VERSION_HEX=0x10e00",
+				);
+				GCC_VERSION = com.apple.compilers.llvm.clang.1_0;
+				GENERATE_PKGINFO_FILE = YES;
+				HEADER_SEARCH_PATHS = (
+					"/Users/alistairrutherford/Development/JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK",
+					"$(SRCROOT)/../../JuceLibraryCode",
+					"/Users/alistairrutherford/Development/JUCE/modules",
+					"/Users/alistairrutherford/Development/JUCE/modules/juce_audio_plugin_client/AU",
+					"$(inherited)",
+				);
+				INFOPLIST_FILE = Info-AU.plist;
+				INFOPLIST_PREPROCESS = NO;
+				INSTALL_PATH = "$(HOME)/Library/Audio/Plug-Ins/Components";
+				LIBRARY_STYLE = Bundle;
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MTL_HEADER_SEARCH_PATHS = "/Users/alistairrutherford/Development/JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK $(SRCROOT)/../../JuceLibraryCode /Users/alistairrutherford/Development/JUCE/modules /Users/alistairrutherford/Development/JUCE/modules/juce_audio_plugin_client/AU";
+				OTHER_CFLAGS = "$(inherited)";
+				OTHER_CPLUSPLUSFLAGS = "$(inherited)";
+				OTHER_LDFLAGS = "$(inherited) -bundle -lChordZimmer";
+				OTHER_REZFLAGS = "-d ppc_$ppc -d i386_$i386 -d ppc64_$ppc64 -d x86_64_$x86_64 -d arm64_$arm64 -I /System/Library/Frameworks/CoreServices.framework/Frameworks/CarbonCore.framework/Versions/A/Headers -I \"$(DEVELOPER_DIR)/Extras/CoreAudio/AudioUnits/AUPublic/AUBase\" -I \"$(DEVELOPER_DIR)/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/AudioUnit.framework/Headers\"";
+				PRODUCT_BUNDLE_IDENTIFIER = com.alistairrutherford.chordzimmer;
+				PRODUCT_NAME = "ChordZimmer";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				USE_HEADERMAP = NO;
+				VALID_ARCHS = "i386 x86_64 arm64 arm64e";
+				WRAPPER_EXTENSION = component;
 			};
 			name = Debug;
 		};
@@ -1970,13 +2338,13 @@
 					"JucePlugin_ProducesMidiOutput=1",
 					"JucePlugin_IsMidiEffect=0",
 					"JucePlugin_EditorRequiresKeyboardFocus=0",
-					"JucePlugin_Version=1.13.0",
-					"JucePlugin_VersionCode=0x10d00",
-					"JucePlugin_VersionString=\\\"1.13.0\\\"",
+					"JucePlugin_Version=1.14.0",
+					"JucePlugin_VersionCode=0x10e00",
+					"JucePlugin_VersionString=\\\"1.14.0\\\"",
 					"JucePlugin_VSTUniqueID=JucePlugin_PluginCode",
 					"JucePlugin_VSTCategory=kPlugCategSynth",
 					"JucePlugin_Vst3Category=\\\"Instrument|Tools\\\"",
-					"JucePlugin_AUMainType=\\'aumu\\'",
+					"JucePlugin_AUMainType=\\'aumi\\'",
 					"JucePlugin_AUSubType=JucePlugin_PluginCode",
 					"JucePlugin_AUExportPrefix=ChordZimmerAU",
 					"JucePlugin_AUExportPrefixQuoted=\\\"ChordZimmerAU\\\"",
@@ -1996,12 +2364,12 @@
 					"JucePlugin_ARAContentTypes=0",
 					"JucePlugin_ARATransformationFlags=0",
 					"JucePlugin_ARAFactoryID=\\\"com.AlistairRutherford.ChordZimmer.factory\\\"",
-					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.13.0\\\"",
+					"JucePlugin_ARADocumentArchiveID=\\\"com.AlistairRutherford.ChordZimmer.aradocumentarchive.1.14.0\\\"",
 					"JucePlugin_ARACompatibleArchiveIDs=\\\"\\\"",
 					"JUCE_STANDALONE_APPLICATION=JucePlugin_Build_Standalone",
 					"JUCER_XCODE_MAC_F6D2F4CF=1",
-					"JUCE_APP_VERSION=1.13.0",
-					"JUCE_APP_VERSION_HEX=0x10d00",
+					"JUCE_APP_VERSION=1.14.0",
+					"JUCE_APP_VERSION_HEX=0x10e00",
 				);
 				GCC_VERSION = com.apple.compilers.llvm.clang.1_0;
 				HEADER_SEARCH_PATHS = (
@@ -2088,6 +2456,15 @@
 			buildConfigurations = (
 				FF9FCAA0E51D2522E1053AC6,
 				7D9A77A6878CD8728D6892AF,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E056041CAA2BF5903C551290 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A09B7280A3DE55F0D2D1E4C0,
+				9D7AE9E9D07B329246AC0C83,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

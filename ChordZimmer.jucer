@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <JUCERPROJECT id="CzimPj" name="ChordZimmer" projectType="audioplug" useAppConfig="0"
-              addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1" version="1.13.0"
+              addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1" version="1.14.0"
               companyName="Alistair Rutherford" companyWebsite="https://github.com/alistairrutherford/chordzimmer"
               bundleIdentifier="com.alistairrutherford.chordzimmer"
-              pluginFormats="buildVST3,buildStandalone" pluginCharacteristicsValue="pluginIsSynth,pluginWantsMidiIn,pluginProducesMidiOut"
+              pluginFormats="buildAU,buildVST3,buildStandalone" pluginCharacteristicsValue="pluginIsSynth,pluginWantsMidiIn,pluginProducesMidiOut"
               pluginName="ChordZimmer" pluginDesc="A chord palette by degree and complexity, borrowing around the circle of fifths, and a progression timeline: a MIDI chord tool"
               pluginManufacturer="Alistair Rutherford" pluginManufacturerCode="ARut"
               pluginCode="Czim" pluginVST3Category="Instrument,Tools"
-              cppLanguageStandard="17">
+              pluginAUMainType="'aumi'" cppLanguageStandard="17">
   <MAINGROUP id="csMain" name="ChordZimmer">
     <GROUP id="csSrc0" name="Source">
       <GROUP id="csGrp0" name="core/theory">

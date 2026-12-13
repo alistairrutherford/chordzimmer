@@ -38,8 +38,9 @@ jobs:
           echo "PLUGINVAL=$GITHUB_WORKSPACE/pluginval/pluginval.app/Contents/MacOS/pluginval" >> "$GITHUB_ENV"
 
       # The runner is a fresh account: Tools/install.sh builds Projucer, builds the VST3 and the
-      # Standalone from this checkout, signs them ad hoc, installs them in ~/Library/Audio/Plug-Ins
-      # and ~/Applications, and runs pluginval at strictness 10 on the installed VST3.
+      # Standalone, and the AUs (1.14), from this checkout, signs them ad hoc, installs them in
+      # ~/Library/Audio/Plug-Ins and ~/Applications, and runs pluginval at strictness 10 on the
+      # installed VST3s and AUs, and auval on the AUs.
       - name: Build, sign and install (Tools/install.sh), pluginval strictness 10
         run: repo/Tools/install.sh --juce "$GITHUB_WORKSPACE/JUCE" --validate
 

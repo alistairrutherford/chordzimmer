@@ -456,6 +456,16 @@ namespace chordzimmer::ui
         sound.title = "Sound";
         sound.infoKey = "card.sound";
         sound.controls = { &add (params::sound, "Sound"), &add (params::soundLevel, "Level") };
+
+        // 1.14: the AU is a MIDI FX; Logic plays its MIDI through the channel strip's instrument
+        // and ignores its audio, so the sound has nothing to play into.
+        soundShown = ! p.hasNoAudioOut();
+        if (! soundShown)
+        {
+            for (auto* c : sound.controls)
+                c->setVisible (false);
+            sound.controls.clear();
+        }
     }
 
     ParamControl& PerformancePanel::add (const juce::String& paramId, const juce::String& label)
@@ -494,6 +504,8 @@ namespace chordzimmer::ui
         g.strokePath (shape, juce::PathStrokeType (1.0f));
         for (const auto& c : cards)
         {
+            if (c.bounds.isEmpty())
+                continue;
             drawGlassPanel (g, c.bounds.toFloat(), 10.0f);
             g.setColour (colours::dim);
             g.setFont (headingFont (11.5f, true));
@@ -520,9 +532,17 @@ namespace chordzimmer::ui
         const int share = (line.getWidth() - 2 * gap) / 7;
         cards[0].bounds = line.removeFromLeft (2 * share);
         line.removeFromLeft (gap);
-        cards[1].bounds = line.removeFromLeft (3 * share);
-        line.removeFromLeft (gap);
-        cards[4].bounds = line;
+        if (soundShown)
+        {
+            cards[1].bounds = line.removeFromLeft (3 * share);
+            line.removeFromLeft (gap);
+            cards[4].bounds = line;
+        }
+        else
+        {
+            cards[1].bounds = line;
+            cards[4].bounds = {};
+        }
         r.removeFromTop (gap);
         cards[2].bounds = r.removeFromTop (card);
         r.removeFromTop (gap);

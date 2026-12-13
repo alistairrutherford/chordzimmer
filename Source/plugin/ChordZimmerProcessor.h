@@ -311,6 +311,12 @@ namespace chordzimmer
         std::atomic<bool> synthReset { false };      // reset() / releaseResources(): silence it
         void playSound (juce::AudioBuffer<float>&, const juce::MidiBuffer&, bool bypassed) noexcept;
 
+    public:
+        // 1.14: the AU is a MIDI FX (type 'aumi'): Logic plays what it sends through the channel
+        // strip's instrument and ignores its audio, so the built-in sound stays off and hidden.
+        bool hasNoAudioOut() const noexcept { return wrapperType == wrapperType_AudioUnit; }
+    private:
+
         std::atomic<double> preparedSampleRate { 44100.0 };
         Transport lastTransport;
         SnapshotExchange<ChordDisplay> display;

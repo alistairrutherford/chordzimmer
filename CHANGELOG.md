@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.14.0 (2026-12-13): Audio Units for Logic
+
+- **ChordZimmer and ChordZimmer Track as Audio Units** for Logic Pro: MIDI FX (type `aumi`), in
+  a Software Instrument track's MIDI FX slot, above its instrument, which plays what they send.
+  The same code and parameters as the VST3s; a project saves and restores them the same way.
+  The Track links to ChordZimmer as in Live (the link's shared memory spans formats).
+- In the AU the **Sound** card isn't shown, and the built-in sound stays off: Logic plays a MIDI
+  FX's MIDI through the instrument and ignores its audio.
+- Live doesn't list AU MIDI effects, so it shows only the VST3s, as before.
+- `Tools/install.sh` builds and installs both `.component` bundles in
+  `~/Library/Audio/Plug-Ins/Components`; `--validate` runs pluginval (strictness 10) on them too,
+  and `auval -strict`. New `Tests/run_auhost.sh`: loads the installed AUs through JUCE's AU host,
+  takes their MIDI with the sample offsets they give (as Logic does), and checks ChordZimmer's
+  chords on the host's beats at their exact samples (from keys and from a timeline restored with
+  the AU's state, in Sync) and ChordZimmer Track's bass following them over the link. The
+  snapshot test checks the AU build's hidden Sound card.
+- Not yet tried in Logic itself.
+
 ## 1.13.0 (2026-12-13): a built-in sound
 
 Published as a GitHub release, as a universal macOS zip with both plug-ins and the Standalone

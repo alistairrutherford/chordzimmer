@@ -58,12 +58,16 @@
 //   ChordZimmerSnapshot <fixtures dir> <output dir> [--update | --no-pixels]
 //   ChordZimmerSnapshot --bench [seconds]     (Tests/run_bench.sh: 8 instances, CPU per instance)
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <AudioToolbox/AudioToolbox.h>
+#include <CoreMIDI/CoreMIDI.h>
 #include "../../Source/plugin/ChordZimmerProcessor.h"
 #include "../../Source/ui/ChordZimmerEditor.h"
 #include "../../Source/track/TrackEditor.h"
 #include "../../Source/core/model/ChordSets.h"
 #include <chrono>
 #include <iostream>
+#include <map>
+#include <set>
 #include <pthread.h>
 #include <random>
 
@@ -2675,6 +2679,36 @@ static void testSound()
     check (startsWith == (int) SynthPatch::Keys && (int) get (*standalone, params::sound) == 0,
            "the Standalone starts with Keys; a saved state with Off restores Off");
 
+    // 1.14: in the AU (a MIDI FX: Logic ignores its audio) the Sound card isn't shown, Sound
+    // stays on the host's list, and nothing sounds even with it set.
+    {
+        juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_AudioUnit);
+        auto au = std::make_unique<ChordZimmerProcessor>();
+        juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_Undefined);
+        au->prepareToPlay (48000.0, 512);
+        set (*au, params::sound, (float) (int) SynthPatch::Keys);
+        au->previewNote (60, 100, 0.5);
+        const auto sounded = run (*au);
+        auto editor = openEditor (*au);
+        editor->showPerformance (true);
+        editor->refreshNow();
+        int soundControls = 0, shown = 0;
+        std::function<void (juce::Component&)> scan = [&] (juce::Component& c)
+        {
+            if (auto* pc = dynamic_cast<ui::ParamControl*> (&c); pc != nullptr && (pc->getParamId() == params::sound || pc->getParamId() == params::soundLevel))
+            {
+                ++soundControls;
+                shown += pc->isShowing() ? 1 : 0;
+            }
+            for (auto* child : c.getChildren())
+                scan (*child);
+        };
+        scan (*editor);
+        check (au->hasNoAudioOut() && soundControls == 2 && shown == 0 && sounded.peak == 0.0f && sounded.ons == std::vector<int> { 60 },
+               "the AU: the Sound card hidden (" + juce::String (shown) + " of " + juce::String (soundControls) + " controls showing), silent with Sound on Keys, the note still sent");
+        closeEditor (*au, editor);
+    }
+
     // A state saved before 1.13 has no Sound: the Standalone stays on Keys, a plug-in on Off.
     auto old = juce::ValueTree::fromXml (*juce::AudioProcessor::getXmlFromBinary (off.getData(), (int) off.getSize()));
     for (const auto* id : { params::sound, params::soundLevel })
@@ -2689,15 +2723,290 @@ static void testSound()
            "a state from before 1.13: the Standalone on Keys at 80%, a plug-in Off");
 }
 
+//==============================================================================
+// 1.14: the installed Audio Units (MIDI FX, type 'aumi', for Logic), loaded through JUCE's AU host
+// as a host loads them: each is a MIDI effect that takes and makes MIDI, at this version; with
+// the host's transport running, ChordZimmer's test pattern sends C, Dm, Em… on the beats, every
+// note ended; ChordZimmer Track, a second AU in the same process on the same link, plays the bass
+// of each chord. Run by Tests/run_auhost.sh after Tools/install.sh (not by run_snapshot.sh: it
+// needs the installed AUs).
+namespace auhost
+{
+    struct PlayHead final : juce::AudioPlayHead
+    {
+        double rate = 48000.0, bpm = 120.0;
+        int64_t sample = 0;
+        juce::Optional<PositionInfo> getPosition() const override
+        {
+            PositionInfo info;
+            info.setIsPlaying (true);
+            info.setBpm (bpm);
+            info.setTimeSignature (TimeSignature { 4, 4 });
+            info.setTimeInSamples (sample);
+            info.setTimeInSeconds ((double) sample / rate);
+            const double ppq = (double) sample / rate * bpm / 60.0;
+            info.setPpqPosition (ppq);
+            info.setPpqPositionOfLastBarStart (std::floor (ppq / 4.0) * 4.0);
+            return info;
+        }
+    };
+
+    std::unique_ptr<juce::AudioPluginInstance> load (juce::AudioUnitPluginFormat& format, const juce::File& bundle, juce::PluginDescription& desc)
+    {
+        juce::OwnedArray<juce::PluginDescription> found;
+        format.findAllTypesForFile (found, bundle.getFullPathName());
+        if (found.isEmpty())
+            return {};
+        desc = *found[0];
+        juce::String error;
+        auto p = format.createInstanceFromDescription (desc, 48000.0, 512, error);
+        if (p == nullptr)
+            std::cout << "  (" << error << ")\n";
+        return p;
+    }
+
+    // JUCE's AU host stamps the MIDI an AU sends with the wall clock (every event at the block's
+    // start), so the test takes the AU's MIDI output itself, with the sample offsets the AU gives,
+    // as Logic does.
+    struct Heard { int64_t sample; int note; bool on; };
+    struct Recorder
+    {
+        std::vector<Heard> events;
+        const int64_t* blockStart = nullptr;
+        static OSStatus callback (void* user, const AudioTimeStamp*, UInt32, const MIDIPacketList* list)
+        {
+            auto& r = *static_cast<Recorder*> (user);
+            const MIDIPacket* packet = &list->packet[0];
+            for (UInt32 i = 0; i < list->numPackets; ++i)
+            {
+                // A packet may hold several messages (a chord's notes, all at one sample).
+                for (UInt16 at = 0; at + 2 < packet->length; at += 3)
+                {
+                    const int status = packet->data[at] & 0xf0;
+                    if (status != 0x90 && status != 0x80)
+                        break;
+                    r.events.push_back ({ *r.blockStart + (int64_t) packet->timeStamp, packet->data[at + 1], status == 0x90 && packet->data[at + 2] > 0 });
+                    if (std::getenv ("AUHOST_DEBUG") != nullptr)
+                        std::cout << "    " << (status == 0x90 ? "on " : "off ") << (int) packet->data[at + 1] << " at " << *r.blockStart << "+" << packet->timeStamp << "\n";
+                }
+                packet = MIDIPacketNext (packet);
+            }
+            return noErr;
+        }
+        bool attach (juce::AudioPluginInstance& p)
+        {
+            AUMIDIOutputCallbackStruct info {};
+            info.midiOutputCallback = callback;
+            info.userData = this;
+            auto* client = p.getAudioUnitClient();
+            return client != nullptr
+                && AudioUnitSetProperty (client->getAudioUnitHandle(), kAudioUnitProperty_MIDIOutputCallback, kAudioUnitScope_Global, 0, &info, sizeof (info)) == noErr;
+        }
+    };
+
+    // Puts a plug-in state (getStateInformation's bytes) into an AU, as a host restoring a project
+    // does: the AU's state is a property list with JUCE's state under "jucePluginState".
+    bool restoreJuceState (juce::AudioPluginInstance& p, const juce::MemoryBlock& juceState)
+    {
+        juce::MemoryBlock auState;
+        p.getStateInformation (auState);
+        CFDataRef bytes = CFDataCreate (nullptr, (const UInt8*) auState.getData(), (CFIndex) auState.getSize());
+        CFPropertyListFormat format {};
+        auto list = (CFPropertyListRef) CFPropertyListCreateWithData (nullptr, bytes, kCFPropertyListMutableContainers, &format, nullptr);
+        CFRelease (bytes);
+        if (list == nullptr || CFGetTypeID (list) != CFDictionaryGetTypeID())
+            return false;
+        CFDataRef value = CFDataCreate (nullptr, (const UInt8*) juceState.getData(), (CFIndex) juceState.getSize());
+        CFDictionarySetValue ((CFMutableDictionaryRef) list, CFSTR ("jucePluginState"), value);
+        CFRelease (value);
+        CFDataRef out = CFPropertyListCreateData (nullptr, list, format, 0, nullptr);
+        CFRelease (list);
+        if (out == nullptr)
+            return false;
+        p.setStateInformation (CFDataGetBytePtr (out), (int) CFDataGetLength (out));
+        CFRelease (out);
+        return true;
+    }
+
+    bool setParam (juce::AudioPluginInstance& p, const juce::String& name, float normalised)
+    {
+        for (auto* param : p.getParameters())
+            if (param->getName (64) == name)
+            {
+                param->setValueNotifyingHost (normalised);
+                return true;
+            }
+        return false;
+    }
+}
+
+static int runAuHost (const juce::String& version)
+{
+    std::cout << "== the installed Audio Units (1.14) ==\n";
+    const auto dir = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Library/Audio/Plug-Ins/Components");
+    juce::AudioUnitPluginFormat format;
+    juce::PluginDescription zd, td;
+    auto zimmer = auhost::load (format, dir.getChildFile ("ChordZimmer.component"), zd);
+    auto track = auhost::load (format, dir.getChildFile ("ChordZimmer Track.component"), td);
+    check (zimmer != nullptr && track != nullptr, "both AUs load: " + zd.createIdentifierString() + ", " + td.createIdentifierString());
+    if (zimmer == nullptr || track == nullptr)
+        return 1;
+    check (zimmer->isMidiEffect() && zimmer->acceptsMidi() && zimmer->producesMidi() && zd.version == version && zd.manufacturerName == "Alistair Rutherford"
+               && zd.name == "ChordZimmer" && zd.category == "MidiEffects",
+           "ChordZimmer: a MIDI effect that takes and makes MIDI, " + zd.manufacturerName + " " + zd.name + " " + zd.version + " (" + zd.category + ")");
+    check (track->isMidiEffect() && track->acceptsMidi() && track->producesMidi() && td.version == version && td.name == "ChordZimmer Track",
+           "ChordZimmer Track: a MIDI effect that takes and makes MIDI, " + td.name + " " + td.version);
+    check (zimmer->getParameters().size() >= params::numParameters, "ChordZimmer's parameters: " + juce::String (zimmer->getParameters().size()));
+
+    auhost::PlayHead head;
+    for (auto* p : { zimmer.get(), track.get() })
+    {
+        p->setPlayHead (&head);
+        p->enableAllBuses();
+        p->prepareToPlay (head.rate, 512);
+    }
+    const bool testSet = auhost::setParam (*zimmer, "Test pattern", 1.0f);
+    const bool partSet = auhost::setParam (*track, "Part", 0.5f);     // Bass
+    check (testSet && partSet, "set by name through the AU: ChordZimmer's Test pattern on, the Track's Part to Bass");
+
+    auhost::Recorder zr, tr;
+    zr.blockStart = tr.blockStart = &head.sample;
+    check (zr.attach (*zimmer) && tr.attach (*track), "the test takes each AU's MIDI output (with its sample offsets)");
+
+    // Runs both, ChordZimmer then the Track, in 512-sample blocks from sample 0.
+    const auto play = [&] (double seconds)
+    {
+        zr.events.clear();
+        tr.events.clear();
+        head.sample = 0;
+        for (int b = 0; b < (int) (head.rate * seconds / 512.0); ++b)
+        {
+            for (auto* p : { zimmer.get(), track.get() })
+            {
+                juce::AudioBuffer<float> audio (juce::jmax (2, p->getTotalNumOutputChannels(), p->getTotalNumInputChannels()), 512);
+                audio.clear();
+                juce::MidiBuffer midi;
+                p->processBlock (audio, midi);
+            }
+            head.sample += 512;
+        }
+    };
+    const auto samplesPerBeat = (int64_t) (head.rate * 60.0 / head.bpm);
+    const auto names = [] (const std::set<int>& pcs)
+    {
+        juce::String t;
+        for (int pc : pcs)
+            t << (t.isEmpty() ? "" : " ") << juce::MidiMessage::getMidiNoteName (pc, true, false, 4);
+        return t.isEmpty() ? juce::String ("nothing") : t;
+    };
+    // The pitch classes struck in [from, to) beats, and whether every one of them was at `from`'s sample.
+    const auto struck = [&] (const std::vector<auhost::Heard>& h, int from, int to, bool& exact)
+    {
+        std::set<int> pcs;
+        for (const auto& e : h)
+            if (e.on && e.sample >= from * samplesPerBeat && e.sample < to * samplesPerBeat)
+            {
+                pcs.insert (e.note % 12);
+                exact = exact && e.sample == from * samplesPerBeat;
+            }
+        return pcs;
+    };
+    const auto allEnd = [] (const std::vector<auhost::Heard>& h, int& held)
+    {
+        std::map<int, int> down;
+        int stray = 0;
+        for (const auto& e : h)
+            if (e.on) ++down[e.note];
+            else if (--down[e.note] < 0) ++stray;
+        held = 0;
+        for (auto& [note, n] : down)
+            held += n > 0 ? 1 : 0;
+        return stray == 0;
+    };
+    const std::set<int> c { 0, 4, 7 }, dm { 2, 5, 9 }, em { 4, 7, 11 }, f { 0, 5, 9 };
+
+    // 1. Keys: the test pattern presses C, D, E… on the host's beats (24000 samples apart: no
+    // block boundary). ChordZimmer's chords land on the beat's sample; the Track, hearing them
+    // through the link, follows within the block (TrackEngine.h: keys are followed a block behind).
+    {
+        play (4.0);
+        bool exact = true;
+        const auto b0 = struck (zr.events, 0, 1, exact), b1 = struck (zr.events, 1, 2, exact), b2 = struck (zr.events, 2, 3, exact);
+        int held = 0;
+        const bool ends = allEnd (zr.events, held);
+        check (b0 == c && b1 == dm && b2 == em && exact,
+               "keys: ChordZimmer's chords on the host's beats, each at the beat's exact sample: " + names (b0) + " | " + names (b1) + " | " + names (b2));
+        check (ends && held <= 3 && zr.events.size() >= 8 * 6, juce::String ((int) zr.events.size()) + " note events; every note ends");
+        int late = 0;
+        std::vector<int> bassPcs;
+        for (const auto& e : tr.events)
+            if (e.on)
+            {
+                bassPcs.push_back (e.note % 12);
+                const auto beatSample = (e.sample + 511) / samplesPerBeat * samplesPerBeat;   // the beat it follows
+                late += std::abs (e.sample - beatSample) >= 512 ? 1 : 0;
+            }
+        check (bassPcs.size() >= 3 && bassPcs[0] == 0 && bassPcs[1] == 2 && bassPcs[2] == 4 && late == 0,
+               "keys: ChordZimmer Track (another AU, the same link) plays each chord's bass within the block: "
+                   + juce::String (bassPcs.size() >= 3 ? juce::MidiMessage::getMidiNoteName (bassPcs[0], true, false, 4) + " " + juce::MidiMessage::getMidiNoteName (bassPcs[1], true, false, 4)
+                                                          + " " + juce::MidiMessage::getMidiNoteName (bassPcs[2], true, false, 4) : "too few"));
+    }
+
+    // 2. The timeline: a progression loaded with the AU's state (as a Logic project restores it),
+    // played in Sync. Both AUs strike each bar's chord at its exact sample.
+    {
+        auhost::setParam (*zimmer, "Test pattern", 0.0f);
+        play (1.0);   // the test pattern's last notes end
+        ChordZimmerProcessor source;
+        ChordProgression prog;
+        prog.sections.push_back (sectionOf ("Verse", "I ii iii IV", 0));
+        source.setProgression (prog);
+        set (source, params::play, 1.0f);
+        set (source, params::loop, 0.0f);
+        juce::MemoryBlock saved;
+        source.getStateInformation (saved);
+        const bool restored = auhost::restoreJuceState (*zimmer, saved);
+        bool playOn = false;
+        for (auto* param : zimmer->getParameters())
+            playOn = playOn || (param->getName (64) == "Play" && param->getValue() > 0.5f);
+        check (restored && playOn, "the AU takes a state with a progression and Play on (as a saved project)");
+        play (16.0);
+        bool zExact = true, tExact = true;
+        std::set<int> z[4], t[4];
+        for (int bar = 0; bar < 4; ++bar)
+        {
+            z[bar] = struck (zr.events, 4 * bar, 4 * bar + 4, zExact);
+            t[bar] = struck (tr.events, 4 * bar, 4 * bar + 4, tExact);
+        }
+        check (z[0] == c && z[1] == dm && z[2] == em && z[3] == f && zExact,
+               "timeline (loaded with the AU's state, Sync): ChordZimmer's I ii iii IV at each bar's exact sample: "
+                   + names (z[0]) + " | " + names (z[1]) + " | " + names (z[2]) + " | " + names (z[3]));
+        check (t[0] == std::set<int> { 0 } && t[1] == std::set<int> { 2 } && t[2] == std::set<int> { 4 } && t[3] == std::set<int> { 5 } && tExact,
+               "timeline: ChordZimmer Track's bass at the same samples: " + names (t[0]) + " | " + names (t[1]) + " | " + names (t[2]) + " | " + names (t[3]));
+        int held = 0;
+        check (allEnd (zr.events, held) && allEnd (tr.events, held), "timeline: no stray note-offs from either");
+    }
+
+    for (auto* p : { zimmer.get(), track.get() })
+        p->releaseResources();
+    zimmer.reset();
+    track.reset();
+    std::cout << (failures == 0 ? "\nauhost: all passed\n" : "\n*** auhost: " + std::to_string (failures) + " failure(s)\n");
+    return failures == 0 ? 0 : 1;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
+    if (argc >= 3 && juce::String (argv[1]) == "--au-host")
+        return runAuHost (argv[2]);
     if (argc >= 2 && juce::String (argv[1]) == "--bench")
         return runBench (argc >= 3 ? juce::String (argv[2]).getDoubleValue() : 20.0);
     if (argc < 3)
     {
         std::cerr << "usage: ChordZimmerSnapshot <fixtures dir> <output dir> [--update | --no-pixels]\n"
-                     "       ChordZimmerSnapshot --bench [seconds]\n";
+                     "       ChordZimmerSnapshot --bench [seconds]\n"
+                     "       ChordZimmerSnapshot --au-host <version>\n";
         return 2;
     }
     const juce::File fixtures (juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]));

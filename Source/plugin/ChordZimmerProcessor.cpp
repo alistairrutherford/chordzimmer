@@ -140,7 +140,7 @@ namespace chordzimmer
     {
         if (synthReset.exchange (false))
             synth.reset();
-        synth.setPatch (bypassed ? SynthPatch::Off : snapshot.sound());
+        synth.setPatch (bypassed || hasNoAudioOut() ? SynthPatch::Off : snapshot.sound());
         synth.setLevel (snapshot.soundGain());
         const int numSamples = buffer.getNumSamples();
         if (buffer.getNumChannels() < 1 || numSamples <= 0)

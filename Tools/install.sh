@@ -4,6 +4,7 @@
 #
 #   Tools/install.sh                  build (Release, universal), sign ad hoc, install
 #   Tools/install.sh --validate       … then run pluginval (strictness 10) on the installed VST3s
+#                                     and AUs, and auval on the AUs
 #   Tools/install.sh --no-build       install the last build (dist/build) again
 #   Tools/install.sh --uninstall      remove the installed plug-ins and app (presets stay)
 #
@@ -12,7 +13,9 @@
 #
 # Installs, for this user only:
 #   ~/Library/Audio/Plug-Ins/VST3/ChordZimmer.vst3
-#   ~/Library/Audio/Plug-Ins/VST3/ChordZimmer Track.vst3   (the companion, VST3 only)
+#   ~/Library/Audio/Plug-Ins/VST3/ChordZimmer Track.vst3   (the companion)
+#   ~/Library/Audio/Plug-Ins/Components/ChordZimmer.component         (1.14: AU MIDI FX, for Logic)
+#   ~/Library/Audio/Plug-Ins/Components/ChordZimmer Track.component
 #   ~/Applications/ChordZimmer.app            (the Standalone)
 #   ~/Music/ChordZimmer/Presets/User/         (an empty folder for user presets; the factory
 #                                           presets are built into the plug-in)
@@ -29,6 +32,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 JUCE="${JUCE_DIR:-$HOME/Development/JUCE}"
 BUILD_DIR="$REPO/dist/build"
 VST3_DIR="$HOME/Library/Audio/Plug-Ins/VST3"
+AU_DIR="$HOME/Library/Audio/Plug-Ins/Components"
 APP_DIR="$HOME/Applications"
 PRESET_DIR="$HOME/Music/ChordZimmer/Presets/User"
 EXPECTED_JUCE="8.0.14"
@@ -52,7 +56,8 @@ say () { printf '== %s\n' "$*"; }
 fail () { printf 'install.sh: %s\n' "$*" >&2; exit 1; }
 
 if [[ $uninstall == 1 ]]; then
-    for b in "$VST3_DIR/ChordZimmer.vst3" "$VST3_DIR/ChordZimmer Track.vst3" "$APP_DIR/ChordZimmer.app"; do
+    for b in "$VST3_DIR/ChordZimmer.vst3" "$VST3_DIR/ChordZimmer Track.vst3" "$AU_DIR/ChordZimmer.component" \
+             "$AU_DIR/ChordZimmer Track.component" "$APP_DIR/ChordZimmer.app"; do
         if [[ -e "$b" ]]; then rm -rf "$b"; say "removed $b"; fi
     done
     say "user presets left in ${PRESET_DIR%/User}"
@@ -95,13 +100,13 @@ if [[ $build == 1 ]]; then
             || { cat "$BUILD_DIR/projucer.log" >&2; fail "Projucer couldn't save $jucer.jucer"; }
     done
 
-    say "building VST3 and Standalone (Release, arm64 + x86_64); log: $BUILD_DIR/xcodebuild.log"
+    say "building VST3, AU and Standalone (Release, arm64 + x86_64); log: $BUILD_DIR/xcodebuild.log"
     if ! xcodebuild -project "$BUILD_DIR/Builds/MacOSX/ChordZimmer.xcodeproj" -target "ChordZimmer - All" -configuration Release build \
             > "$BUILD_DIR/xcodebuild.log" 2>&1; then
         grep -E "error:" "$BUILD_DIR/xcodebuild.log" | sort -u | head -20 >&2
         fail "the build failed (see $BUILD_DIR/xcodebuild.log)"
     fi
-    say "building ChordZimmer Track (VST3); log: $BUILD_DIR/xcodebuild-track.log"
+    say "building ChordZimmer Track (VST3, AU); log: $BUILD_DIR/xcodebuild-track.log"
     if ! xcodebuild -project "$BUILD_DIR/Builds/MacOSXTrack/ChordZimmerTrack.xcodeproj" -target "ChordZimmerTrack - All" -configuration Release build \
             > "$BUILD_DIR/xcodebuild-track.log" 2>&1; then
         grep -E "error:" "$BUILD_DIR/xcodebuild-track.log" | sort -u | head -20 >&2
@@ -111,6 +116,8 @@ fi
 
 [[ -d "$PRODUCTS/ChordZimmer.vst3" ]] || fail "no build in $PRODUCTS: run without --no-build"
 [[ -d "$TRACK_PRODUCTS/ChordZimmer Track.vst3" ]] || fail "no Track build in $TRACK_PRODUCTS: run without --no-build"
+[[ -d "$PRODUCTS/ChordZimmer.component" && -d "$TRACK_PRODUCTS/ChordZimmer Track.component" ]] \
+    || fail "no AU build in $PRODUCTS or $TRACK_PRODUCTS: run without --no-build"
 
 # Ad-hoc signature (no identity: "-"), then a strict check. Xcode signs ad hoc already; this
 # makes the signature independent of the Xcode settings and seals the final bundle.
@@ -137,6 +144,10 @@ sign "$PRODUCTS/ChordZimmer.vst3"
 install_bundle "$PRODUCTS/ChordZimmer.vst3" "$VST3_DIR"
 sign "$TRACK_PRODUCTS/ChordZimmer Track.vst3"
 install_bundle "$TRACK_PRODUCTS/ChordZimmer Track.vst3" "$VST3_DIR"
+sign "$PRODUCTS/ChordZimmer.component"
+install_bundle "$PRODUCTS/ChordZimmer.component" "$AU_DIR"
+sign "$TRACK_PRODUCTS/ChordZimmer Track.component"
+install_bundle "$TRACK_PRODUCTS/ChordZimmer Track.component" "$AU_DIR"
 if [[ $standalone == 1 ]]; then
     sign "$PRODUCTS/ChordZimmer.app"
     install_bundle "$PRODUCTS/ChordZimmer.app" "$APP_DIR"
@@ -153,4 +164,6 @@ cat <<EOF
    Rutherford. Put it on a MIDI track and give an instrument track "MIDI From: <that track> →
    ChordZimmer" (README.md, "In Live"). ChordZimmer Track goes on a melody or bass track the
    same way, with the same Link letter as ChordZimmer (README.md, "ChordZimmer Track").
+   In Logic Pro: both are Audio Unit MIDI FX: put ChordZimmer in a software instrument track's
+   MIDI FX slot (Audio Units → Alistair Rutherford), above the instrument (README.md, "In Logic").
 EOF

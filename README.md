@@ -1,13 +1,15 @@
 # ChordZimmer
 
-A MIDI chord plug-in (VST3) for Ableton Live on macOS for writing chord progressions: a **chord
+A MIDI chord plug-in for macOS, a VST3 for Ableton Live and (since 1.14) an Audio Unit MIDI FX
+for Logic Pro, for writing chord progressions: a **chord
 palette** by scale degree and complexity, colour-coded by chord family and marked in or out of
 key; **borrowing** around the circle of fifths and from parallel modes; a section-based
 **progression timeline**; **matching chords to a melody**; **chord relations**; and drag-out to
-MIDI clips. It makes no sound itself: it sends MIDI to an instrument on another track.
+MIDI clips. It sends MIDI to an instrument (in Live on another track, in Logic on the same
+channel strip); a simple built-in sound (1.13) lets you hear it without one.
 It's a fork of [ChordMonkey](../chordmonkey). The plan and its status are in [PLAN.md](PLAN.md).
 
-**Version 1.13.0** (2026-12-13: a built-in sound; 1.12.0 added four melody lanes; 1.11.0 added the note outline, notes past the end, and the ruler in Preview; 1.10.0 added "why" explanations; 1.9.0 added the piano roll; 1.8.0 added ChordZimmer Track, a linked companion plug-in; 1.7.0 added the melody lane; 1.6.0 added the two-key palette; 1.5.0 added the guide keyboard; 1.4.0 added Relations lenses; 1.3.0 added the next slot; 1.2.1 made the playing chord stand out; 1.2.0 added Follow; 1.1.0 tuned the MIDI import on real files; 1.0.0 finished PLAN.md's phases). What changed:
+**Version 1.14.0** (2026-12-13: Audio Units for Logic; 1.13.0 added a built-in sound; 1.12.0 added four melody lanes; 1.11.0 added the note outline, notes past the end, and the ruler in Preview; 1.10.0 added "why" explanations; 1.9.0 added the piano roll; 1.8.0 added ChordZimmer Track, a linked companion plug-in; 1.7.0 added the melody lane; 1.6.0 added the two-key palette; 1.5.0 added the guide keyboard; 1.4.0 added Relations lenses; 1.3.0 added the next slot; 1.2.1 made the playing chord stand out; 1.2.0 added Follow; 1.1.0 tuned the MIDI import on real files; 1.0.0 finished PLAN.md's phases). What changed:
 [CHANGELOG.md](CHANGELOG.md).
 
 ![The ChordZimmer editor in the Night Studio theme](docs/editor.png)
@@ -143,10 +145,13 @@ Tests/run_bench.sh
 
 - `run_tests.sh`: the core tests (plain C++, no JUCE): theory, palette, navigator, progression,
   timeline gestures, playback, Match, Relations, export, the melody lane and piano roll, the link and the Track.
-- `install.sh --validate`: builds the VST3 and the Standalone, and the ChordZimmer Track VST3
-  (`ChordZimmerTrack.jucer`), (Release, universal), signs them ad hoc, installs them in
-  `~/Library/Audio/Plug-Ins/VST3` and `~/Applications`, and runs `pluginval` at strictness 10 on
-  both VST3s.
+- `install.sh --validate`: builds the VST3, the AU and the Standalone, and ChordZimmer Track's
+  VST3 and AU (`ChordZimmerTrack.jucer`), (Release, universal), signs them ad hoc, installs them in
+  `~/Library/Audio/Plug-Ins/VST3`, `~/Library/Audio/Plug-Ins/Components` and `~/Applications`,
+  and runs `pluginval` at strictness 10 on all four plug-ins and `auval` on both AUs.
+- `run_auhost.sh` (after `install.sh`): loads the installed AUs through JUCE's AU host, as a host
+  does, and checks that ChordZimmer sends chords on the host's beats and that ChordZimmer Track,
+  linked to it, plays their bass.
 - `run_snapshot.sh`: the editor snapshot test (JUCE): renders the editor against the reference
   images in `Tests/fixtures/snapshot` (`--update` after a deliberate UI change, `--no-pixels` on
   another Mac), scripts the mouse gestures, and checks state, presets, real-time safety (no
@@ -179,6 +184,32 @@ Notes:
   version that added parameters (Listen, in Phase 5) doesn't show the new ones until the device is
   put in again.
 - Live hides plug-in windows while it isn't the front app.
+
+## In Logic Pro
+
+Since 1.14 both plug-ins are also Audio Units of the MIDI FX kind, for Logic's MIDI FX slot.
+(Live doesn't list AU MIDI effects; it uses the VST3s.)
+
+1. Install (`Tools/install.sh`, or copy the two `.component` bundles to
+   `~/Library/Audio/Plug-Ins/Components`), then start Logic: it checks new Audio Units as it
+   starts (Settings → Plug-in Manager lists them).
+2. Make a Software Instrument track with the instrument you want. In its channel strip, click the
+   **MIDI FX** slot above the instrument and pick Audio Units → Alistair Rutherford →
+   **ChordZimmer**. The instrument plays what ChordZimmer sends.
+3. Open ChordZimmer's window and write as in Live; Play in Sync follows Logic's transport.
+4. For a melody or bass part: on another Software Instrument track, put **ChordZimmer Track** in
+   the MIDI FX slot, on ChordZimmer's Link letter, and pick its Part.
+
+Notes:
+
+- ChordZimmer's melody lanes go out on MIDI channels 2–5, to the same instrument as the chords
+  unless a ChordZimmer Track takes them; most Logic instruments play every channel.
+- In the AU the **Sound** card isn't shown: Logic plays a MIDI FX's MIDI through the instrument
+  and ignores its audio.
+- Not yet tried in Logic itself (it isn't installed where 1.14 was made): the AUs pass `auval`
+  and `pluginval` and are tested in JUCE's AU host. Logic may process a track's MIDI FX only
+  while the track is selected or record-enabled, or has a region playing: if ChordZimmer is
+  silent while stopped, select its track.
 
 ## Licence
 

@@ -57,6 +57,7 @@
 		CABE9BB91EC7EBF241AC2101 /* include_juce_audio_basics.mm */ = {isa = PBXBuildFile; fileRef = EA3AD6344C7CDA5469421574; };
 		CB8FFE2A2EB94917EE54CFDD /* WebKit.framework */ = {isa = PBXBuildFile; fileRef = E30927B7820678547D81D48E; };
 		D2D79A273717AC734945D4B8 /* include_juce_gui_basics_5.cpp */ = {isa = PBXBuildFile; fileRef = 46A7AF169EF482E870E9F79C; };
+		D4ADD48DA689053F540030A0 /* AudioUnit.framework */ = {isa = PBXBuildFile; fileRef = 62A1B0A862D269E419A31AE8; };
 		D88EDBF0D750C8F4088F8CF6 /* include_juce_gui_basics_4.cpp */ = {isa = PBXBuildFile; fileRef = 4D83774DB7DA495294E7FC3C; };
 		DDD5B0FB8695C1082E152178 /* Main.cpp */ = {isa = PBXBuildFile; fileRef = 854966308B8215B0CDF6836A; };
 		E69AF18BC78E8D6E06545782 /* CoreAudioKit.framework */ = {isa = PBXBuildFile; fileRef = 0C2D528441819F1706264DF8; };
@@ -92,6 +93,7 @@
 		553B64C972C2A47C71EB24C6 /* include_juce_audio_processors_headless_lv2_libs.cpp */ /* include_juce_audio_processors_headless_lv2_libs.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = include_juce_audio_processors_headless_lv2_libs.cpp; path = ../../JuceLibraryCode/include_juce_audio_processors_headless_lv2_libs.cpp; sourceTree = SOURCE_ROOT; };
 		5B23BC45921882C972BE3410 /* TrackProcessor.cpp */ /* TrackProcessor.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = TrackProcessor.cpp; path = ../../../../Source/track/TrackProcessor.cpp; sourceTree = SOURCE_ROOT; };
 		5EA777F59A452ABBC318226C /* include_juce_audio_processors_headless.mm */ /* include_juce_audio_processors_headless.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = include_juce_audio_processors_headless.mm; path = ../../JuceLibraryCode/include_juce_audio_processors_headless.mm; sourceTree = SOURCE_ROOT; };
+		62A1B0A862D269E419A31AE8 /* AudioUnit.framework */ /* AudioUnit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AudioUnit.framework; path = System/Library/Frameworks/AudioUnit.framework; sourceTree = SDKROOT; };
 		62AD462895AB83B18024E0A4 /* SpaceGrotesk-Bold.ttf */ /* SpaceGrotesk-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file.ttf; name = "SpaceGrotesk-Bold.ttf"; path = "../../../../Resources/Fonts/SpaceGrotesk-Bold.ttf"; sourceTree = SOURCE_ROOT; };
 		65275C0BAFFA1A76867ABF2A /* Parameters.cpp */ /* Parameters.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = Parameters.cpp; path = ../../../../Source/plugin/Parameters.cpp; sourceTree = SOURCE_ROOT; };
 		65921BD37B374839BB6ABB93 /* MatchPanel.cpp */ /* MatchPanel.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = MatchPanel.cpp; path = ../../../../Source/ui/MatchPanel.cpp; sourceTree = SOURCE_ROOT; };
@@ -149,6 +151,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D4ADD48DA689053F540030A0,
 				E8012068619052143C3B0038,
 				F60D5C2B1892D3E57A045BEE,
 				1175667889AEC6CE46B8D82A,
@@ -183,6 +186,7 @@
 		4907F5E372499D65EB65A1A3 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
+				62A1B0A862D269E419A31AE8,
 				805822439EF76254366F19A8,
 				CDEBEAE6C955D2BE32341243,
 				84778002838A6AF2B58049C1,
@@ -509,6 +513,7 @@
 					"JUCE_MODULE_AVAILABLE_juce_gui_basics=1",
 					"JUCE_MODULE_AVAILABLE_juce_gui_extra=1",
 					"JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1",
+					"JUCE_PLUGINHOST_AU=1",
 					"JUCE_USE_CURL=0",
 					"JUCE_STRICT_REFCOUNTEDPOINTER=1",
 					"JUCE_WEB_BROWSER=0",
@@ -628,6 +633,7 @@
 					"JUCE_MODULE_AVAILABLE_juce_gui_basics=1",
 					"JUCE_MODULE_AVAILABLE_juce_gui_extra=1",
 					"JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1",
+					"JUCE_PLUGINHOST_AU=1",
 					"JUCE_USE_CURL=0",
 					"JUCE_STRICT_REFCOUNTEDPOINTER=1",
 					"JUCE_WEB_BROWSER=0",

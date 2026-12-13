@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <JUCERPROJECT id="CztkPj" name="ChordZimmerTrack" projectType="audioplug" useAppConfig="0"
-              addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1" version="1.13.0"
+              addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1" version="1.14.0"
               companyName="Alistair Rutherford" companyWebsite="https://github.com/alistairrutherford/chordzimmer"
               bundleIdentifier="com.alistairrutherford.chordzimmertrack"
-              pluginFormats="buildVST3" pluginCharacteristicsValue="pluginIsSynth,pluginWantsMidiIn,pluginProducesMidiOut"
+              pluginFormats="buildAU,buildVST3" pluginCharacteristicsValue="pluginIsSynth,pluginWantsMidiIn,pluginProducesMidiOut"
               pluginName="ChordZimmer Track" pluginDesc="A companion to ChordZimmer for melody and bass tracks: it follows the chords of ChordZimmer and plays its melody lane, a bassline, or what you play fitted to the chord"
               pluginManufacturer="Alistair Rutherford" pluginManufacturerCode="ARut"
               pluginCode="Cztk" pluginVST3Category="Instrument,Tools"
-              cppLanguageStandard="17">
+              pluginAUMainType="'aumi'" cppLanguageStandard="17">
   <MAINGROUP id="ctMain" name="ChordZimmerTrack">
     <GROUP id="ctSrc0" name="Source">
       <GROUP id="ctGrp1" name="core/engine">
