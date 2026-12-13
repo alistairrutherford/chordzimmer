@@ -2296,6 +2296,103 @@ static void testRoll (const juce::File& fixtures, const juce::File& out, bool up
     closeEditor (*p, editor);
 }
 
+// 1.11: the outline of the note a click would add, notes put past the end holding the last chord
+// on, and the ruler in Preview.
+static void testClickAhead (const juce::File& fixtures, const juce::File& out, bool update)
+{
+    std::cout << "== the outline, past the end, the ruler (1.11) ==\n";
+    auto p = std::make_unique<ChordZimmerProcessor>();
+    p->prepareToPlay (48000.0, 512);
+    block (*p);
+    ChordProgression two;
+    two.sections.push_back (sectionOf ("Verse", "I V", 0));
+    p->setProgression (two);
+    auto editor = openEditor (*p);
+    editor->setSize (ChordZimmerEditor::defaultWidth, ChordZimmerEditor::defaultHeight);
+    editor->refreshNow();
+    auto& tl = editor->getTimeline();
+    tl.melodyButton.setToggleState (true, juce::dontSendNotification);
+    tl.melodyButton.onClick();
+    editor->refreshNow();
+    tl.zoomRows (8.0 / tl.rowHeightPx());
+    tl.scrollPitches (64 - tl.lowPitch());
+    const auto notes = [&]
+    {
+        juce::String t;
+        for (const auto& n : p->getProgression().melody)
+            t << (t.isEmpty() ? "" : " ") << n.start << "+" << n.ticks << ":" << (int) n.pitch;
+        return t;
+    };
+    const auto at = [&] (int tick, int pitch) { return juce::Point<float> (tl.laneX (tick) + 2.0f, tl.yOfPitch (pitch)); };
+    const auto hover = [&] (juce::Point<float> pt) { tl.mouseMove (mouse (tl, pt, {})); };
+    const auto now = [&] { return layout (p->getProgression()); };
+
+    // The outline: the note a click adds, its role as it will play.
+    hover (at (96, 76));
+    check (tl.hoverNoteShown() && tl.hoverNoteNow() == MelodyNote { 96, 48, 76, 100 } && tl.getTooltip().startsWith ("E4: a chord tone of C. Click to add it"),
+           "over empty space at beat 2, E4: an eighth outlined there; \"" + tl.getTooltip().upToFirstOccurrenceOf (".", true, false) + "\"");
+    hover (at (100, 77));
+    check (tl.hoverNoteNow() == MelodyNote { 96, 48, 77, 100 } && tl.getTooltip().startsWith ("F4: in the key, outside C"), "F4 there: in the key, outside C");
+    click (tl, at (96, 76));
+    hover (at (100, 76));
+    check (! tl.hoverNoteShown(), "over a note: no outline");
+    hover ({ (float) tl.keyboardArea().getCentreX(), tl.yOfPitch (72) });
+    check (! tl.hoverNoteShown(), "over the keyboard: none");
+    tl.setVelocityMode (true);
+    hover (at (200, 72));
+    check (! tl.hoverNoteShown(), "in Velocity: none (a drag there selects)");
+    tl.setVelocityMode (false);
+
+    // Past the end: the last chord, G, will hold on to it.
+    hover (at (816, 71));
+    check (tl.hoverNoteShown() && tl.hoverNoteNow().start == 816 && tl.getTooltip().startsWith ("B3: past the chords, so G will hold on to it."),
+           "past the end (beat 9.5), B3: \"" + tl.getTooltip().upToFirstOccurrenceOf (".", true, false) + "\"");
+    snapshot (*editor, "editor-roll-outline", fixtures, out, update);
+    click (tl, at (816, 71));
+    check (notes() == "96+48:76 816+48:71" && now() == "Verse[C:4 G:8]" && p->undoState().undoLabel == "Add note",
+           "a click there: the note, and G holds to the end of bar 3 (" + now() + "), one undo step");
+    p->undoProgression();
+    editor->refreshNow();
+    check (notes() == "96+48:76" && now() == "Verse[C:4 G:4]", "undo: the note goes and G is a bar again");
+    p->undoProgression();
+    editor->refreshNow();
+
+    // A note dragged past the end, and one moved within: only the one past the end holds G on.
+    click (tl, at (672, 74));
+    const auto b = tl.noteBounds (p->getProgression().melody[0]).getCentre();
+    dragMouse (tl, b, b + juce::Point<float> (tl.laneX (1248) - tl.laneX (672), 0.0f));
+    check (notes() == "1248+48:74" && now() == "Verse[C:4 G:12]" && p->undoState().undoLabel == "Move note",
+           "a note dragged to beat 14: G holds to the end of bar 4 (" + now() + ")");
+    p->setProgression (two);
+    editor->refreshNow();
+
+    // The ruler: Preview plays from a click; Sync leaves it to the song.
+    const auto ruler = [&] (int tick)
+    {
+        const float x = (float) tl.layout().xOfTick (tick) + 1.0f;
+        click (tl, { x, (float) tl.rulerArea().getCentreY() });
+        block (*p);
+        block (*p);
+        return p->playhead.load();
+    };
+    tl.mouseMove (mouse (tl, { (float) tl.layout().xOfTick (384) + 1.0f, (float) tl.rulerArea().getCentreY() }, {}));
+    check (ruler (384) < 0.0 && tl.getTooltip().contains ("Sync mode"), "Sync: a click on the ruler doesn't move anything; the tip says why");
+    set (*p, params::syncMode, 1.0f);
+    editor->refreshNow();
+    check (std::abs (ruler (480) - 5.0) < 1.0e-9, "Preview, stopped: a click at beat 6 puts the playhead there (5 beats in)");
+    tl.setSelection (Selection::chord (0, 1));
+    editor->refreshNow();
+    check (std::abs (ruler (96) - 4.0) < 1.0e-9 && tl.selection().chords.size() == 1,
+           "Loop on, G selected: a click before it plays from the loop region's start (beat 5); the selection kept");
+    tl.mouseMove (mouse (tl, { (float) tl.layout().xOfTick (96) + 1.0f, (float) tl.rulerArea().getCentreY() }, {}));
+    check (tl.getTooltip().startsWith ("Ruler: click to play from there (Preview)"), "the tip in Preview: \"" + tl.getTooltip().upToFirstOccurrenceOf (".", true, false) + "\"");
+    set (*p, params::syncMode, 0.0f);
+
+    editor->getTimeline().melodyButton.setToggleState (false, juce::dontSendNotification);
+    editor->getTimeline().melodyButton.onClick();
+    closeEditor (*p, editor);
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
@@ -2333,6 +2430,7 @@ int main (int argc, char** argv)
     testMelody (fixtures, out, update);
     testLink (fixtures, out, update);
     testRoll (fixtures, out, update);
+    testClickAhead (fixtures, out, update);
 
     std::cout << (failures == 0 ? "\nsnapshot: all passed\n" : "\n*** snapshot: " + std::to_string (failures) + " failure(s)\n");
     return failures == 0 ? 0 : 1;

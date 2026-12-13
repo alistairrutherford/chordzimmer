@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.11.0 (2026-12-13): the outline, notes past the end, the ruler
+
+- **The note a click would add**: over empty space in the piano roll, an outline at the snap and
+  the pitch under the mouse, in the colour of its role as it will play; the hover text names it
+  ("E4: a chord tone of C. Click to add it…"). Not over a note, the keyboard, or in Velocity.
+- **Notes past the end play**: a note the roll puts past the last chord (added, drawn, moved,
+  copied, resized, pasted, nudged) makes the last chord hold on to the end of the bar where the
+  note ends, in the same undo step, as far as a chord can (16 bars). Past the end the outline
+  and hover text say so ("B3: past the chords, so G will hold on to it"). Older notes past the
+  end, and ghost notes kept as melody, leave the chords alone.
+- **The ruler in Preview**: a click on the timeline's ruler plays from there, on the snap; while
+  stopped, the playhead moves there and the next Play starts there. With Loop on, a click outside
+  the loop region plays from its start; the selection is kept. In Sync mode the song decides, and
+  the hover text says so. A mark on the ruler shows where a click goes.
+- `holdForMelody` and `melodyRoleHeld` (`Melody.h`), `ProgressionPlayer::locate` and
+  `ChordEngine::requestLocate`, tested in `test_roll` and `test_player` (locate while playing, while
+  stopped, outside the loop region, past the end; Sync ignoring it; at every block size); the
+  snapshot test hovers, clicks past the end, undoes, drags a note past the end and clicks the
+  ruler in both modes, with a new `editor-roll-outline` reference.
+
 ## 1.10.0 (2026-12-12): why
 
 Published as a GitHub release, as a universal macOS zip with both plug-ins and the Standalone

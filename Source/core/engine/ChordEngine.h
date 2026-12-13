@@ -125,6 +125,10 @@ namespace chordzimmer
         // top). Any thread.
         void requestRewind() noexcept { rewindRequested.store (true); }
 
+        // Preview (1.11): the timeline's own clock on from `beats` (a click on the ruler).
+        // Any thread.
+        void requestLocate (double beats) noexcept { locateRequested.store (std::max (0.0, beats)); }
+
         // The workspace the patterns come from (audio thread, before process()).
         void setWorkspace (const Workspace& w) noexcept
         {
@@ -182,6 +186,8 @@ namespace chordzimmer
             }
             if (rewindRequested.exchange (false))
                 player.rewind();
+            if (const double at = locateRequested.exchange (-1.0); at >= 0.0)
+                player.locate (at);
             startPreviews (s, out);
 
             melodyOut.clear();
@@ -630,6 +636,8 @@ namespace chordzimmer
         int8_t previewRoot = 0;
         int64_t previewEnd = -1;          // a timed preview's end (absolute sample), or -1
         std::atomic<bool> rewindRequested { false };
+        std::atomic<double> locateRequested { -1.0 };
+        static_assert (std::atomic<double>::is_always_lock_free);
         Workspace workspace;
         ExtraChords extraChords {};
         ExtraRoots extraRoots {};

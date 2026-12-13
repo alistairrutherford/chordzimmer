@@ -7,7 +7,7 @@ key; **borrowing** around the circle of fifths and from parallel modes; a sectio
 MIDI clips. It makes no sound itself: it sends MIDI to an instrument on another track.
 It's a fork of [ChordMonkey](../chordmonkey). The plan and its status are in [PLAN.md](PLAN.md).
 
-**Version 1.10.0** (2026-12-12: "why" explanations; 1.9.0 added the piano roll; 1.8.0 added ChordZimmer Track, a linked companion plug-in; 1.7.0 added the melody lane; 1.6.0 added the two-key palette; 1.5.0 added the guide keyboard; 1.4.0 added Relations lenses; 1.3.0 added the next slot; 1.2.1 made the playing chord stand out; 1.2.0 added Follow; 1.1.0 tuned the MIDI import on real files; 1.0.0 finished PLAN.md's phases). What changed:
+**Version 1.11.0** (2026-12-13: the note outline, notes past the end, and the ruler in Preview; 1.10.0 added "why" explanations; 1.9.0 added the piano roll; 1.8.0 added ChordZimmer Track, a linked companion plug-in; 1.7.0 added the melody lane; 1.6.0 added the two-key palette; 1.5.0 added the guide keyboard; 1.4.0 added Relations lenses; 1.3.0 added the next slot; 1.2.1 made the playing chord stand out; 1.2.0 added Follow; 1.1.0 tuned the MIDI import on real files; 1.0.0 finished PLAN.md's phases). What changed:
 [CHANGELOG.md](CHANGELOG.md).
 
 ![The ChordZimmer editor in the Night Studio theme](docs/editor.png)
@@ -30,7 +30,9 @@ It's a fork of [ChordMonkey](../chordmonkey). The plan and its status are in [PL
   right-click for the list. At the end of each 4 bars of a section it closes the phrase: the
   tonic after V, else V.
 - **Transport:** Play, Loop, **Sync** (locked to Live's song position from a start bar) or
-  **Preview** (its own clock at Live's tempo, also with Live stopped), Start bar, Snap.
+  **Preview** (its own clock at Live's tempo, also with Live stopped), Start bar, Snap. In Preview,
+  click the timeline's ruler to play from there (while stopped, the next Play starts there; with
+  Loop on, a click outside the loop region plays from its start).
 - **Match** (the footer): turn **Listen** on and play a phrase in, from the keys or a clip on a
   track routed in, or pick notes on the strip: the 8 palette chords that fit best are ranked, on
   the palette too. *Chord from notes* turns any notes into a chord (Set replaces the selected one,
@@ -72,7 +74,9 @@ It's a fork of [ChordMonkey](../chordmonkey). The plan and its status are in [PL
   semitone, Shift an octave). **Velocity** (beside Drag melody): drag notes up or down for their
   velocity, and the one held plays at it when you let go. Right-click a note among several
   selected for a **chord from the notes** with it as the root, set over the chord under them or
-  added at the marker.
+  added at the marker. Over empty space, an outline shows the note a click would add, coloured by
+  its role as it will play. A note you put past the last chord makes that chord hold on to the
+  end of the note's bar, so it plays.
 - **Drag MIDI** (the timeline's title row): the selection, or everything, as a MIDI clip with the
   section names as markers. And the other way: **Import MIDI…** (beside it) opens a `.mid` and puts
   its chords in at the insertion marker (its markers become sections; drum parts are left out, on

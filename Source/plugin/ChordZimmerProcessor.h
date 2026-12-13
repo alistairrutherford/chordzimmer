@@ -159,6 +159,7 @@ namespace chordzimmer
 
         // Transport (PLAN.md §3.3): ⏮ for Preview's own clock (Sync follows the host). Any thread.
         void rewind() noexcept { engine.requestRewind(); }
+        void locate (double beats) noexcept { engine.requestLocate (beats); }   // Preview (1.11): a ruler click
 
         // Previews (PLAN.md §3.1; message thread, lock-free): `chord` sounds through the effects
         // from the next block, until endPreview, or for `beats` if > 0. A new preview replaces

@@ -681,6 +681,37 @@ namespace chordzimmer::ui
         return { (float) l.sections[(size_t) s].x0, area.getY(), (float) l.sections[(size_t) s].width(), area.getHeight() };
     }
 
+    //==========================================================================
+    // The ruler (1.11): in Preview mode a click plays from there.
+
+    bool TimelinePanel::previewMode() const { return bindings.value (params::syncMode) > 0.5f; }
+
+    int TimelinePanel::rulerTickAt (float x) const
+    {
+        const int total = model.totalTicks();
+        if (total <= 0)
+            return -1;
+        return juce::jlimit (0, total - 1, snapTick (layout().tickOfX (x)));
+    }
+
+    bool TimelinePanel::playFromX (float x)
+    {
+        const int t = rulerTickAt (x);
+        if (! previewMode() || t < 0)
+            return false;
+        processor.locate (t / (double) ticksPerBeat);
+        return true;
+    }
+
+    juce::String TimelinePanel::rulerTooltip() const
+    {
+        if (! previewMode())
+            return juce::String::fromUTF8 ("Ruler: in Sync mode the song\xe2\x80\x99s position decides, so move Live\xe2\x80\x99s own playhead. "
+                                           "In Preview mode a click here plays from that point.");
+        return loopOn ? "Ruler: click to play from there (Preview). With Loop on, a click outside the loop region plays from its start."
+                      : "Ruler: click to play from there (Preview); while stopped, the next Play starts there.";
+    }
+
     TimelineHit TimelinePanel::hitAt (juce::Point<float> p) const
     {
         const auto view = getLocalBounds().reduced (padding).toFloat();
@@ -824,6 +855,16 @@ namespace chordzimmer::ui
                 g.setColour (night::accent.withAlpha (0.06f));
                 g.fillRect (juce::Rectangle<float> (x0, (float) tabs.getY(), x1 - x0, (float) (chords.getBottom() - tabs.getY())));
             }
+        }
+
+        // Where a click on the ruler plays from (Preview, 1.11): a small mark under the mouse.
+        if (rulerHover >= 0 && ! prog.empty())
+        {
+            const float x = (float) l.xOfTick (rulerHover);
+            juce::Path mark;
+            mark.addTriangle (x - 4.0f, (float) ruler.getY() + 2.0f, x + 4.0f, (float) ruler.getY() + 2.0f, x, (float) ruler.getBottom() - 2.0f);
+            g.setColour (colours::text.withAlpha (0.7f));
+            g.fillPath (mark);
         }
 
         // Sections: a tab in the section's colour, then the chords as pills.
@@ -1019,9 +1060,16 @@ namespace chordzimmer::ui
         if (renaming >= 0)
             finishRenaming (true);
         grabKeyboardFocus();
+        hoverNoteOn = false;
         if (laneMouseDown (e))
             return;
         rollFocus = false;
+        if (rulerArea().toFloat().contains (e.position) && ! e.mods.isPopupMenu() && ! model.empty())
+        {
+            playFromX (e.position.x);   // Sync: nothing (the tooltip says why)
+            drag = Drag::None;
+            return;
+        }
         const auto hit = hitAt (e.position);
         const bool isChord = hit.kind == TimelineHit::Kind::Chord || hit.kind == TimelineHit::Kind::ChordEdge;
         const bool isSection = hit.kind == TimelineHit::Kind::Section || hit.kind == TimelineHit::Kind::SectionEdge;
@@ -1130,6 +1178,8 @@ namespace chordzimmer::ui
                 setMouseCursor (dragCopy ? juce::MouseCursor::CopyingCursor : juce::MouseCursor::DraggingHandCursor);
                 repaint();
                 break;
+            case Drag::NoteDraw: case Drag::NoteMove: case Drag::NoteResize: case Drag::NoteResizeStart:
+            case Drag::NoteVelocity: case Drag::NoteBox: case Drag::RollResize:   // the roll's (handled above)
             case Drag::None:
                 break;
         }
@@ -1180,6 +1230,8 @@ namespace chordzimmer::ui
                 if (selectOnRelease)
                     setSelection (selectItem (model, selected, pressed, false));
                 break;
+            case Drag::NoteDraw: case Drag::NoteMove: case Drag::NoteResize: case Drag::NoteResizeStart:
+            case Drag::NoteVelocity: case Drag::NoteBox: case Drag::RollResize:   // the roll's (handled above)
             case Drag::None:
                 break;
         }
@@ -1197,14 +1249,34 @@ namespace chordzimmer::ui
                             : edge ? juce::MouseCursor::LeftRightResizeCursor
                             : velocityOn && n >= 0 ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
             setTooltip (laneTooltip (e.position));
+            setHoverNote (e.position);
             const int t = keyboardArea().toFloat().contains (e.position) ? -1 : snapTick (laneTickAt (e.position.x));
             if (t != pasteTick)
                 setPasteTick (t);
             hovered = {};
             return;
         }
+        setHoverNote ({ -1.0f, -1.0f });
         if (pasteTick >= 0)
             setPasteTick (-1);
+        if (rulerArea().toFloat().contains (e.position) && ! model.empty())
+        {
+            const int t = previewMode() ? rulerTickAt (e.position.x) : -1;
+            if (t != rulerHover)
+            {
+                rulerHover = t;
+                repaint();
+            }
+            setMouseCursor (t >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+            setTooltip (rulerTooltip());
+            hovered = {};
+            return;
+        }
+        if (rulerHover >= 0)
+        {
+            rulerHover = -1;
+            repaint();
+        }
         const auto hit = hitAt (e.position);
         if (hit == hovered)
             return;
@@ -1217,6 +1289,8 @@ namespace chordzimmer::ui
     void TimelinePanel::mouseExit (const juce::MouseEvent&)
     {
         hovered = {};
+        hoverNoteOn = false;
+        rulerHover = -1;
         updateTooltip ({});
         repaint();
     }

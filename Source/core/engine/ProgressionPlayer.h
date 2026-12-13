@@ -16,8 +16,9 @@
 //            while the host is stopped. A locate or a host loop lands where the timeline would be.
 //   Preview  runs on its own at the host's tempo (the last one it gave while stopped), whether or
 //            not the host plays, from where it last stopped (rewind: the region's start, or the
-//            top). With Loop on it repeats the region; with Loop off it stops at the end, and the
-//            next Play starts from the top.
+//            top; locate, 1.11: a click on the ruler, anywhere in the progression, or with Loop on
+//            in the region, else its start). With Loop on it repeats the region; with Loop off it
+//            stops at the end, and the next Play starts from the top.
 //
 // The loop region is the selection's range (Progression.h's range(): the selected chords and
 // sections, or everything), clamped into the progression.
@@ -43,6 +44,7 @@
 
 #include "../model/Progression.h"
 #include "Clock.h"
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -295,6 +297,8 @@ namespace chordzimmer
                 haveLastEnd = false;
                 if (! s.on)
                     playedOn = false;
+                if (preview && ! tl.empty())
+                    applyLocate (s, tl);
                 position = preview && ! finished && ! tl.empty() ? previewPos : -1.0;
                 return;
             }
@@ -317,7 +321,17 @@ namespace chordzimmer
         void rewind() noexcept
         {
             rewindPending = true;
+            locatePending = -1.0;
             restart = true;
+        }
+
+        // Preview (1.11): on from timeline position `beats`, from the next segment; while Play is
+        // off, the next Play starts there. With Loop on, a position outside the loop region goes
+        // to its start; past the end, to the top. Sync ignores it (the song decides).
+        void locate (double beats) noexcept
+        {
+            locatePending = std::max (0.0, beats);
+            rewindPending = false;
         }
 
         // The chord the player sounds (-1: none), and the timeline position (beats) at the end of
@@ -462,6 +476,23 @@ namespace chordzimmer
         //======================================================================
         // Preview: the player's own position, advanced at the host's tempo.
 
+        // A locate waiting: the position it asks for (Loop: in the region, else its start; past
+        // the end: the top). True when there was one.
+        bool applyLocate (const PlayerSettings& s, const Timeline& tl) noexcept
+        {
+            if (locatePending < 0.0)
+                return false;
+            double at = locatePending;
+            locatePending = -1.0;
+            if (at >= tl.lengthBeats() - eps)
+                at = 0.0;
+            if (s.loop && (at < tl.loopStartBeats() - eps || at >= tl.loopEndBeats() - eps))
+                at = tl.loopStartBeats();
+            previewPos = at;
+            finished = false;
+            return true;
+        }
+
         template <class Out>
         void generatePreview (const PlayerSettings& s, const Timeline& tl, int numSamples, Out& out, int offset) noexcept
         {
@@ -473,10 +504,13 @@ namespace chordzimmer
                 stop (offset, out);
                 finished = true;
             }
-            const bool startingOver = finished && (! playedOn || s.loop);   // Play again, or Loop turned on
+            const bool located = applyLocate (s, tl);
+            const bool startingOver = ! located && finished && (! playedOn || s.loop);   // Play again, or Loop turned on
             const bool outside = previewPos < -eps || previewPos >= tl.lengthBeats() - eps
                               || (s.loop && (previewPos < tl.loopStartBeats() - eps || previewPos >= tl.loopEndBeats() - eps));
-            if (rewindPending || startingOver || (! finished && outside))
+            if (located)
+                restart = true;
+            else if (rewindPending || startingOver || (! finished && outside))
             {
                 previewPos = from;
                 finished = false;
@@ -536,6 +570,7 @@ namespace chordzimmer
         bool finished = false;            // Preview, Loop off: played to the end
         bool playedOn = false;            // Preview: Play stayed on since it last played
         bool rewindPending = false;
+        double locatePending = -1.0;      // Preview: a locate waiting (beats), or -1
         double position = -1.0;
         std::array<PlayedSpan, maxPlayedSpans> spans {};
         int numSpans = 0;

@@ -14,7 +14,8 @@
 //
 // Each note is coloured by its role over the chord beneath its start (melodyRole: Guide.h's root,
 // chord tone, extension, in key or out of key), so a line that fits the harmony shows at a glance.
-// Notes past the progression's end are kept but don't play (the timeline ends there).
+// Notes past the progression's end don't play (the timeline ends there): since 1.11 a note the
+// roll puts there holds the last chord on to cover it (holdForMelody).
 #pragma once
 
 #include "../midiio/MidiImport.h"
@@ -461,6 +462,61 @@ namespace chordzimmer
     inline GuideRole melodyRole (const ChordProgression& p, const MelodyNote& n, int homeKey, Scale homeScale)
     {
         const auto* c = p.chord (p.chordAt (n.start));
+        const unsigned scale = scalePitchClasses (homeKey, homeScale);
+        const auto roles = c != nullptr ? guideRoles (c->pitchClasses(), c->root(), scale) : guideRoles (0, -1, scale);
+        return roles[(size_t) (n.pitch % 12)];
+    }
+
+    //==========================================================================
+    // Notes past the end (1.11): a note the roll puts down past the last chord would never play
+    // (the timeline ends there), so the last chord holds on to the end of the bar where the
+    // latest of them ends (as far as a chord can: maxChordTicks). Only the notes an edit put
+    // down count: older notes past the end, and ghost notes kept as melody, leave it alone.
+
+    // The last chord (nullptr: none).
+    inline const ProgressionChord* lastChord (const ChordProgression& p) noexcept
+    {
+        for (auto s = p.sections.rbegin(); s != p.sections.rend(); ++s)
+            if (! s->chords.empty())
+                return &s->chords.back();
+        return nullptr;
+    }
+    inline ProgressionChord* lastChord (ChordProgression& p) noexcept
+    {
+        for (auto s = p.sections.rbegin(); s != p.sections.rend(); ++s)
+            if (! s->chords.empty())
+                return &s->chords.back();
+        return nullptr;
+    }
+
+    // Holds the last chord on for `notes` (bars of `beatsPerBar`); true when it grew.
+    inline bool holdForMelody (ChordProgression& p, const std::vector<MelodyNote>& notes, int beatsPerBar)
+    {
+        if (lastChord (p) == nullptr || notes.empty())
+            return false;
+        int end = 0;
+        for (const auto& n : notes)
+            end = std::max (end, n.end());
+        const int total = p.totalTicks();
+        if (end <= total)
+            return false;
+        const int bar = std::max (1, beatsPerBar) * ticksPerBeat;
+        const int target = (end + bar - 1) / bar * bar;
+        auto& last = *lastChord (p);
+        const int ticks = std::min (maxChordTicks, last.ticks + (target - total));
+        if (ticks <= last.ticks)
+            return false;
+        last.ticks = ticks;
+        return true;
+    }
+
+    // A note's role as it will play (the outline under the mouse): over the chord beneath its
+    // start, or past the end over the last chord, which holds on to it.
+    inline GuideRole melodyRoleHeld (const ChordProgression& p, const MelodyNote& n, int homeKey, Scale homeScale)
+    {
+        const auto* c = p.chord (p.chordAt (n.start));
+        if (c == nullptr && n.start >= p.totalTicks())
+            c = lastChord (p);
         const unsigned scale = scalePitchClasses (homeKey, homeScale);
         const auto roles = c != nullptr ? guideRoles (c->pitchClasses(), c->root(), scale) : guideRoles (0, -1, scale);
         return roles[(size_t) (n.pitch % 12)];

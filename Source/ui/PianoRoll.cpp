@@ -270,6 +270,29 @@ namespace chordzimmer::ui
         return juce::jmax (0, (int) std::floor (tick / unit + 1.0e-9) * unit);
     }
 
+    // The note a click at `p` adds: on the snap, the snap's length (a 1/16 with Snap off).
+    MelodyNote TimelinePanel::newNoteAt (juce::Point<float> p) const
+    {
+        MelodyNote n;
+        n.start = snapTick (laneTickAt (p.x));
+        n.ticks = snap == Snap::Off ? ticksPerBeat / 4 : noteSnapUnit();
+        n.pitch = (uint8_t) pitchAtY (p.y);
+        return n;
+    }
+
+    // The outline under the mouse (1.11): the note a click on empty space would add.
+    void TimelinePanel::setHoverNote (juce::Point<float> p)
+    {
+        const bool on = melodyOn && ! velocityOn && drag == Drag::None && laneArea().toFloat().contains (p)
+                     && ! keyboardArea().toFloat().contains (p) && ! gripArea().toFloat().contains (p) && noteAt (p) < 0;
+        const auto n = on ? newNoteAt (p) : MelodyNote {};
+        if (on == hoverNoteOn && (! on || n == hoverNote))
+            return;
+        hoverNoteOn = on;
+        hoverNote = n;
+        repaint();
+    }
+
     //==========================================================================
     // Edits (each one undo step).
 
@@ -277,12 +300,15 @@ namespace chordzimmer::ui
     {
         if (! laneArea().toFloat().contains (p) || keyboardArea().toFloat().contains (p) || noteAt (p) >= 0)
             return -1;
-        MelodyNote n;
-        n.start = snapTick (laneTickAt (p.x));
-        n.ticks = snap == Snap::Off ? ticksPerBeat / 4 : noteSnapUnit();
-        n.pitch = (uint8_t) pitchAtY (p.y);
+        const auto n = newNoteAt (p);
         int index = -1;
-        edit ("Add note", [&] (ChordProgression& q, Selection&) { index = addMelodyNote (q, n); return index >= 0; });
+        edit ("Add note", [&] (ChordProgression& q, Selection&)
+        {
+            index = addMelodyNote (q, n);
+            if (index >= 0)
+                holdForMelody (q, { q.melody[(size_t) index] }, beatsPerBar);
+            return index >= 0;
+        });
         selectNote (index);
         return index;
     }
@@ -312,6 +338,7 @@ namespace chordzimmer::ui
         edit (which.size() == 1 ? "Move note" : "Move notes", [&] (ChordProgression& q, Selection&)
         {
             landed = moveMelodyNotes (q, which, dt, dp);
+            holdForMelody (q, landed, beatsPerBar);
             return ! landed.empty();
         });
         if (! landed.empty())
@@ -326,6 +353,7 @@ namespace chordzimmer::ui
         edit (which.size() == 1 ? "Duplicate note" : "Duplicate notes", [&] (ChordProgression& q, Selection&)
         {
             copies = duplicateMelodyNotes (q, which, dt, dp);
+            holdForMelody (q, copies, beatsPerBar);
             return ! copies.empty();
         });
         if (! copies.empty())
@@ -355,6 +383,7 @@ namespace chordzimmer::ui
         edit ("Paste notes", [&] (ChordProgression& q, Selection&)
         {
             pasted = pasteMelodyNotes (q, clip, at);
+            holdForMelody (q, pasted, beatsPerBar);
             return ! pasted.empty();
         });
         if (! pasted.empty())
@@ -499,9 +528,24 @@ namespace chordzimmer::ui
         for (const auto& g : model.ghosts)
             if (noteBounds (g).contains (p))
                 return "Ghost note " + pitchName (g.pitch) + ": draw over it, or right-click: Keep ghost notes as melody.";
-        return juce::String::fromUTF8 (velocityOn ? "Velocity: drag a note up or down. Drag on empty space to select notes in a box."
-                                                  : "Piano roll: click to add a note (the snap\xe2\x80\x99s length), drag to draw it longer; Shift-drag selects in a box. "
-                                                    "Right-click for ghost notes from a MIDI file.");
+        if (! velocityOn)
+        {
+            // What a click here adds (the outline), and its role as it will play.
+            const auto n = newNoteAt (p);
+            const auto role = melodyRoleHeld (model, n, homeKey, homeScale);
+            const auto* under = model.chord (model.chordAt (n.start));
+            const auto* held = under != nullptr ? under : lastChord (model);
+            juce::String what = pitchName (n.pitch) + ": ";
+            if (held == nullptr)
+                what << (role == GuideRole::None ? "out of the key" : "in the key");
+            else if (under != nullptr)
+                what << roleText (role) << " " << juce::String::fromUTF8 (labelFor (*held).name.c_str());
+            else
+                what << "past the chords, so " << juce::String::fromUTF8 (labelFor (*held).name.c_str()) << " will hold on to it";
+            return what + juce::String::fromUTF8 (". Click to add it (the snap\xe2\x80\x99s length), drag to draw it longer; Shift-drag selects in a box. "
+                                                  "Right-click for ghost notes from a MIDI file.");
+        }
+        return "Velocity: drag a note up or down. Drag on empty space to select notes in a box.";
     }
 
     //==========================================================================
@@ -615,10 +659,7 @@ namespace chordzimmer::ui
             return true;
         }
         // Empty space: a new note, drawn longer by dragging.
-        MelodyNote n;
-        n.start = snapTick (laneTickAt (e.position.x));
-        n.ticks = snap == Snap::Off ? ticksPerBeat / 4 : noteSnapUnit();
-        n.pitch = (uint8_t) pitchAtY (e.position.y);
+        const auto n = newNoteAt (e.position);
         notePressed = addMelodyNote (dragPreview, n);
         if (notePressed < 0)
         {
@@ -741,7 +782,13 @@ namespace chordzimmer::ui
             {
                 const auto n = noteNow;
                 int index = -1;
-                edit ("Add note", [&] (ChordProgression& q, Selection&) { index = addMelodyNote (q, n); return index >= 0; });
+                edit ("Add note", [&] (ChordProgression& q, Selection&)
+                {
+                    index = addMelodyNote (q, n);
+                    if (index >= 0)
+                        holdForMelody (q, { q.melody[(size_t) index] }, beatsPerBar);
+                    return index >= 0;
+                });
                 justAdded = index;
                 selectNote (index);
                 break;
@@ -761,6 +808,7 @@ namespace chordzimmer::ui
                 edit (copy ? (many ? "Duplicate notes" : "Duplicate note") : (many ? "Move notes" : "Move note"), [&] (ChordProgression& q, Selection&)
                 {
                     landed = copy ? duplicateMelodyNotes (q, which, dt, dp) : moveMelodyNotes (q, which, dt, dp);
+                    holdForMelody (q, landed, beatsPerBar);
                     return ! landed.empty();
                 });
                 break;
@@ -774,6 +822,7 @@ namespace chordzimmer::ui
                     edit (which.size() > 1 ? "Resize notes" : "Resize note", [&] (ChordProgression& q, Selection&)
                     {
                         landed = resizeMelodyNotes (q, which, fromStart, delta, minTicks);
+                        holdForMelody (q, landed, beatsPerBar);
                         return ! landed.empty();
                     });
                 break;
@@ -939,6 +988,17 @@ namespace chordzimmer::ui
                     g.setColour (colours::text);
                     g.drawRoundedRectangle (r.expanded (1.0f), 2.0f, 1.5f);
                 }
+            }
+
+            // The note a click would add (1.11): an outline in its role's colour, as it will play.
+            if (hoverNoteOn && drag == Drag::None && ! velocityOn)
+            {
+                const auto r = noteBounds (hoverNote);
+                const auto c = roleColour (melodyRoleHeld (prog, hoverNote, homeKey, homeScale));
+                g.setColour (c.withAlpha (0.18f));
+                g.fillRoundedRectangle (r, 1.5f);
+                g.setColour (c.withAlpha (0.9f));
+                g.drawRoundedRectangle (r.reduced (0.5f), 1.5f, 1.0f);
             }
 
             // The selection box.

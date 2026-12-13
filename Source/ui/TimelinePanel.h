@@ -51,6 +51,10 @@
 // selected notes: a chord from them, with the note clicked as its root, set over the chord under
 // them or added at the marker.
 //
+// Since 1.11 the roll outlines the note a click would add, in its role's colour as it will play;
+// a note it puts down past the last chord holds that chord on to the end of the note's bar
+// (Melody.h's holdForMelody), so it plays. The ruler: in Preview mode, a click plays from there.
+//
 // Keys (the editor passes them on, PLAN.md §5): Delete, Cmd-C / X / V (at the marker), Cmd-D
 // (duplicate in place), ← →, Cmd +/- (zoom). The wheel scrolls; Alt+Shift+wheel zooms. The
 // selection is the loop region (ChordZimmerProcessor::setLoopSelection).
@@ -235,6 +239,17 @@ namespace chordzimmer::ui
         bool importGhosts (const juce::File&, int atTick);               // onImport says what came in
         void chooseGhosts();                                             // a file chooser, then importGhosts at the start
         juce::String laneTooltip (juce::Point<float>) const;
+        // The note a click on empty space adds, outlined under the mouse (1.11).
+        MelodyNote newNoteAt (juce::Point<float>) const;
+        bool hoverNoteShown() const noexcept { return hoverNoteOn; }
+        MelodyNote hoverNoteNow() const noexcept { return hoverNote; }
+
+        // The ruler (1.11): in Preview mode a click plays from there (snapped; with Loop on,
+        // outside the loop region: its start). In Sync the song's position decides.
+        int rulerTickAt (float x) const;
+        bool playFromX (float x);                                        // true when it located
+        bool previewMode() const;
+        juce::String rulerTooltip() const;
 
         void setSnap (Snap s) noexcept { snap = s; }
         Snap getSnap() const noexcept { return snap; }
@@ -316,6 +331,7 @@ namespace chordzimmer::ui
         void clampPitchScroll();
         bool rollWheel (const juce::MouseEvent&, const juce::MouseWheelDetails&);
         void paintRollKeyboard (juce::Graphics&);
+        void setHoverNote (juce::Point<float>);
         int snapTick (double tick) const;
         int noteEdgeAt (const MelodyNote&, float x) const;   // 1: its end edge, -1: its start edge, 0: neither
         void finishRenaming (bool keep);
@@ -385,6 +401,9 @@ namespace chordzimmer::ui
         MelodyClip noteClip;
         int clipOrigin = 0;               // where the copied notes were
         int pasteTick = -1;
+        MelodyNote hoverNote;             // the outline under the mouse (1.11)
+        bool hoverNoteOn = false;
+        int rulerHover = -1;              // the ruler's tick under the mouse (Preview), or -1
         int rollHeightAtPress = 0;
         int dragDt = 0, dragDp = 0, dragDelta = 0;   // a note drag's shift so far
         bool noteCopy = false;

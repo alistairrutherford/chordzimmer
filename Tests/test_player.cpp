@@ -3,7 +3,7 @@
 // sample blocks, 44.1-96 kHz and three tempos: every chord change on its beat (within a sample),
 // across host loops, locates and tempo changes; Sync from a start bar, with and without Loop;
 // the loop region from the selection; Preview on its own clock (loop, play once, pause and
-// resume, rewind); Play, Enable and edits while a chord sounds; previews from the editor (held
+// resume, rewind, and since 1.11 locate: a click on the ruler); Play, Enable and edits while a chord sounds; previews from the editor (held
 // and timed); the effects on the timeline; and a stuck-note fuzz with edits during play.
 //
 // Expected notes are written out by hand (MIDI 48 = C2, the chords' default C). The tests set
@@ -465,6 +465,101 @@ static void testPreview()
         for (int n : F)
             e.onAt (next, n);
         playOffAndEnd (*h, e, { F }, c.block);
+        return finish (*h, e, worst);
+    });
+
+    sweep ("locate while playing (1.11): on from beat 9, in vi, restruck there; IV 3 beats later", [] (const Config& c, int64_t& worst)
+    {
+        auto h = playing (c, prog ({ "I V vi IV" }));
+        h->playing = false;
+        h->settings.sync = SyncMode::Preview;
+        h->run (h->at (2.0), c.block);
+        const int64_t loc = h->pos;
+        h->engine->requestLocate (9.0);
+        h->run (loc + h->at (4.0), c.block);
+        Expect e (h->spq());
+        chordAt (e, 0, loc, C);
+        const int64_t next = loc + h->at (3.0);
+        chordAt (e, loc, next, Am);
+        for (int n : F)
+            e.onAt (next, n);
+        playOffAndEnd (*h, e, { F }, c.block);
+        return finish (*h, e, worst);
+    });
+
+    sweep ("locate while stopped: nothing sounds, and the next Play starts there (beat 4.5, in V)", [] (const Config& c, int64_t& worst)
+    {
+        auto h = playing (c, prog ({ "I V vi IV" }));
+        h->playing = false;
+        h->settings.sync = SyncMode::Preview;
+        h->settings.play = false;
+        h->run (h->at (1.0), c.block);
+        h->engine->requestLocate (4.5);
+        h->run (h->at (2.0), c.block);
+        check (std::abs (h->engine->getPlayhead() - 4.5) < 1.0e-9, "while stopped, the playhead shows where Play will start");
+        const int64_t on = h->pos;
+        h->settings.play = true;
+        h->run (on + h->at (4.0), c.block);
+        Expect e (h->spq());
+        const int64_t next = on + h->at (3.5);
+        chordAt (e, on, next, G);
+        for (int n : Am)
+            e.onAt (next, n);
+        playOffAndEnd (*h, e, { Am }, c.block);
+        return finish (*h, e, worst);
+    });
+
+    sweep ("locate outside the loop region (Loop on): the region's start (section 2, vi)", [] (const Config& c, int64_t& worst)
+    {
+        auto h = playing (c, prog ({ "I V", "vi IV" }), Selection::section (1));
+        h->playing = false;
+        h->settings.sync = SyncMode::Preview;
+        h->run (h->at (6.0), c.block);
+        const int64_t loc = h->pos;
+        h->engine->requestLocate (1.0);
+        h->run (loc + h->at (5.0), c.block);
+        Expect e (h->spq());
+        chord (e, 0, 4, Am);
+        chordAt (e, h->at (4.0), loc, F);
+        const int64_t next = loc + h->at (4.0);
+        chordAt (e, loc, next, Am);
+        for (int n : F)
+            e.onAt (next, n);
+        playOffAndEnd (*h, e, { F }, c.block);
+        return finish (*h, e, worst);
+    });
+
+    sweep ("locate past the end (Loop off): the top", [] (const Config& c, int64_t& worst)
+    {
+        auto h = playing (c, prog ({ "I V" }));
+        h->playing = false;
+        h->settings.sync = SyncMode::Preview;
+        h->settings.loop = false;
+        h->run (h->at (5.0), c.block);
+        const int64_t loc = h->pos;
+        h->engine->requestLocate (20.0);
+        h->run (loc + h->at (5.0), c.block);
+        Expect e (h->spq());
+        chord (e, 0, 4, C);
+        chordAt (e, h->at (4.0), loc, G);
+        const int64_t next = loc + h->at (4.0);
+        chordAt (e, loc, next, C);
+        for (int n : G)
+            e.onAt (next, n);
+        playOffAndEnd (*h, e, { G }, c.block);
+        return finish (*h, e, worst);
+    });
+
+    sweep ("Sync ignores a locate (the song decides)", [] (const Config& c, int64_t& worst)
+    {
+        auto h = playing (c, prog ({ "I V vi IV" }));
+        h->run (h->at (2.0), c.block);
+        h->engine->requestLocate (9.0);
+        h->run (h->at (6.0), c.block);
+        Expect e (h->spq());
+        chord (e, 0, 4, C);
+        chordOn (e, 4, G);
+        stopAndEnd (*h, e, { G }, c.block);
         return finish (*h, e, worst);
     });
 

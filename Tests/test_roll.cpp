@@ -1,6 +1,7 @@
 // The piano roll's edits (1.9, Melody.h): notes found by start and pitch, groups moved and copied
 // as a whole (held back at the timeline's start and the MIDI range), resized from either edge,
-// velocity, removal, the selection box, copy and paste, and a chord from notes. Expectations
+// velocity, removal, the selection box, copy and paste, a chord from notes, and (1.11) the last
+// chord holding on for notes put past the end. Expectations
 // worked out by hand (96 ticks a beat; MIDI 60 is C3).
 #include "TestUtil.h"
 #include "core/model/ChordSets.h"
@@ -116,6 +117,35 @@ int main()
         const auto slash = chordFromMelodyNotes ({ note (0, 96, 52), note (0, 96, 60), note (0, 96, 67) }, 60);
         check (slash.root() == 0 && slash.bass == 4, "E C G with C as the root: C over its lowest note, E");
         check (chordFromMelodyNotes ({}, 60).chord.empty(), "no notes: no chord");
+    }
+    std::cout << "== notes past the end (1.11) ==\n";
+    {
+        const auto iv = [] { Pattern pat; std::string error; parseProgression ("I V", 0, pat, error); return progressionFromPattern (pat, "S"); };
+        auto p = iv();   // C, G: a bar each, 768 ticks
+        check (! holdForMelody (p, { note (600, 96, 72) }, 4) && p.totalTicks() == 768, "a note inside: nothing changes");
+        check (holdForMelody (p, { note (768, 96, 72) }, 4) && p.sections[0].chords[1].ticks == 768 && p.totalTicks() == 1152,
+               "a note just past the end: G holds on to the end of its bar (bar 3)");
+        p = iv();
+        check (holdForMelody (p, { note (700, 200, 72), note (100, 50, 60) }, 4) && p.totalTicks() == 1152,
+               "a note ringing over the end: to the end of the bar it ends in; the latest of several counts");
+        p = iv();
+        check (holdForMelody (p, { note (800, 10, 72) }, 3) && p.totalTicks() == 864 && p.sections[0].chords[1].ticks == 480,
+               "3/4: to the end of the 3-beat bar it ends in (beat 9)");
+        p = iv();
+        check (holdForMelody (p, { note (maxChordTicks * 2, 96, 72) }, 4) && p.sections[0].chords[1].ticks == maxChordTicks,
+               "far past the end: the last chord holds as long as a chord can (16 bars)");
+        check (! holdForMelody (p, { note (maxChordTicks * 2, 96, 72) }, 4), "… and no further");
+        ChordProgression empty;
+        check (! holdForMelody (empty, { note (0, 96, 72) }, 4) && empty.empty(), "no chords: nothing to hold");
+        p = iv();
+        p.sections.push_back ({ "Empty", 1, {} });
+        check (holdForMelody (p, { note (768, 96, 72) }, 4) && p.sections[0].chords[1].ticks == 768, "the last chord, past an empty section");
+        p = iv();
+        check (melodyRole (p, note (800, 96, 71), 0, Scale::Major) == GuideRole::InKey
+                   && melodyRoleHeld (p, note (800, 96, 71), 0, Scale::Major) == GuideRole::ChordTone
+                   && melodyRoleHeld (p, note (800, 96, 67), 0, Scale::Major) == GuideRole::Root
+                   && melodyRoleHeld (p, note (0, 96, 64), 0, Scale::Major) == GuideRole::ChordTone,
+               "the outline's role past the end: over G, which will hold (B a chord tone, G its root); inside, as before");
     }
     return testutil::finish ("test_roll");
 }
