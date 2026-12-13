@@ -2,6 +2,9 @@
 
 ## 1.13.0 (2026-12-13): a built-in sound
 
+Published as a GitHub release, as a universal macOS zip with both plug-ins and the Standalone
+(signed ad hoc, not notarized).
+
 - **Sound** (a new card in Performance): a built-in synth plays what ChordZimmer sends (the
   chords, the melody lanes, the previews and notes passed through) into its stereo output, so
   it can be heard before it's routed to an instrument. **Keys**: an electric piano that decays
