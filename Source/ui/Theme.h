@@ -83,6 +83,18 @@ namespace chordzimmer::ui
     // The timeline's 8 section hues (PLAN.md §5.1: low saturation), 0 … numSectionColours-1.
     juce::Colour sectionColour (int index) noexcept;
 
+    // The melody lanes' tab colours (1.12): teal, amber, violet, pink.
+    inline juce::Colour laneColour (int lane) noexcept
+    {
+        switch (lane)
+        {
+            case 1:  return night::accent;
+            case 2:  return night::minorFrom;
+            case 3:  return night::minorTo;
+            default: return night::majorFrom;
+        }
+    }
+
     // Inter (body) and Space Grotesk (headings, chord names).
     juce::Font font (float height, bool bold = false);
     juce::Font headingFont (float height, bool bold = false);

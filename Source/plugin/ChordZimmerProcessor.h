@@ -168,7 +168,7 @@ namespace chordzimmer
         void endPreview() noexcept;
         // 1.9: one melody note heard (the piano roll's keyboard, a velocity edit), on the melody's
         // channel 2 past the effects, for `beats` at the host's tempo.
-        void previewNote (int pitch, int velocity, double beats = 0.5) noexcept;
+        void previewNote (int pitch, int velocity, double beats = 0.5, int lane = 0) noexcept;   // 1.12: on the lane's channel
 
         // The progression as the state and presets save it (progressionToText in a PROGRESSION
         // child), and back: missing or unreadable text comes back empty.
@@ -200,7 +200,7 @@ namespace chordzimmer
         // workspace panel in Phase 4.)
         juce::File writeSelectionExport (const Selection&, bool chordsOnly, juce::String& error);
         // The melody lane's notes as a clip (1.7, Melody.h's renderMelody): Drag melody.
-        juce::File writeMelodyExport (juce::String& error);
+        juce::File writeMelodyExport (juce::String& error, int lane = 0);   // 1.12: one lane's notes
 
         // While the Test pattern is on, each finished take is also written here (for checks in
         // Live through the bridge).
@@ -273,7 +273,7 @@ namespace chordzimmer
         std::atomic<LinkMemory*> linkMemory { SharedLink::process() };
         LinkLeader linkLeader { (uint64_t) juce::Random::getSystemRandom().nextInt64() | 1u };
         LinkScore linkScore;
-        bool melodyToTrack = false;       // a Track plays the melody lane (the last block's word)
+        unsigned lanesToTracks = 0;       // the melody lanes Tracks play (1.12; the last block's word)
         void lead (const EngineSettings&, const Transport&, bool timelineUpdated, bool bypassed) noexcept;
 
         using NoteBits = std::array<std::atomic<uint64_t>, 2>;
@@ -345,10 +345,11 @@ namespace chordzimmer
         SnapshotExchange<Timeline> timelineForAudio;     // written under progressionLock
         void publishTimeline();                          // under progressionLock
 
-        struct NotePreview { int16_t pitch = -1; uint8_t velocity = 100; float beats = 0.5f; };
+        struct NotePreview { int16_t pitch = -1; uint8_t velocity = 100, channel = 2; float beats = 0.5f; };
         std::array<NotePreview, 32> notePreviews {};
         juce::AbstractFifo notePreviewFifo { 32 };
         std::array<int64_t, 128> notePreviewLeft {};   // samples until each previewed note ends (0: none)
+        std::array<uint8_t, 128> notePreviewChannel {};   // the channel (1-16) each sounds on
         std::atomic<bool> notePreviewsEnd { false };
         void playNotePreviews (const Transport&, int numSamples, bool bypassed) noexcept;
         std::array<PreviewRequest, 32> previewRequests {};

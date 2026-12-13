@@ -62,7 +62,7 @@ namespace chordzimmer::ui
         TrackProcessor& processor;
         ui::LookAndFeel lookAndFeel;
         Bindings bindings;
-        ParamControl enable, link, part, octave, bassOctave, bassNote, rhythm, velocity, fitTo, channel;
+        ParamControl enable, link, part, octave, bassOctave, bassNote, rhythm, velocity, fitTo, channel, lane;
         TrackKeyboard keyboard;
         juce::TooltipWindow tooltips { this, 600 };
         juce::Rectangle<int> nameArea, chordArea, partArea;

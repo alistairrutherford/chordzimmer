@@ -84,12 +84,13 @@ namespace chordzimmer::ui
           octave (bindings, trackparams::octave, "Octave"), bassOctave (bindings, trackparams::bassOctave, "Octave"),
           bassNote (bindings, trackparams::bassNote, "Note"), rhythm (bindings, trackparams::rhythm, "Rhythm"),
           velocity (bindings, trackparams::velocity, "Velocity"), fitTo (bindings, trackparams::fitTo, "Fit to"),
-          channel (bindings, trackparams::channel, "Channel")
+          channel (bindings, trackparams::channel, "Channel"), lane (bindings, trackparams::lane, "Lane")
     {
         setLookAndFeel (&lookAndFeel);
         enable.setTooltip ("On: play the part. Off: notes pass through unchanged");
         link.setTooltip ("The ChordZimmer to follow: the one whose Link is the same letter");
-        part.setTooltip ("Melody: ChordZimmer's melody lane. Bass: a bassline on the chords. Fit: what you play, moved onto the chord or key");
+        part.setTooltip ("Melody: one of ChordZimmer's melody lanes. Bass: a bassline on the chords. Fit: what you play, moved onto the chord or key");
+        lane.setTooltip ("Melody: which of ChordZimmer's melody lanes this track plays (its tabs 1-4 above the piano roll)");
         octave.setTooltip ("Melody: up or down by octaves");
         bassOctave.setTooltip ("Bass: the octave (C1 is MIDI note 36, as Live numbers it)");
         bassNote.setTooltip ("Bass: the chord's bass note (its lowest, a slash chord's bass) or its root");
@@ -99,7 +100,7 @@ namespace chordzimmer::ui
         channel.setTooltip ("The MIDI channel this track's notes go out on");
         link.setCaptionLeft (34);
         part.setCaptionLeft (34);
-        for (auto* c : { &enable, &link, &part, &octave, &bassOctave, &bassNote, &rhythm, &velocity, &fitTo, &channel })
+        for (auto* c : { &enable, &link, &part, &octave, &bassOctave, &bassNote, &rhythm, &velocity, &fitTo, &channel, &lane })
             addChildComponent (c);
         for (auto* c : { &enable, &link, &part, &channel })
             c->setVisible (true);
@@ -164,7 +165,7 @@ namespace chordzimmer::ui
         }
 
         static const char* const titles[3] = { "Melody", "Bass", "Fit" };
-        static const char* const hints[3] = { "ChordZimmer's melody lane, played here instead of on its channel 2",
+        static const char* const hints[3] = { "A ChordZimmer melody lane, played here instead of on its own channel",
                                               "A note on every chord, from the timeline or the chords played",
                                               "Play on this track: each note moves to the nearest chord or key note" };
         partTitle = titles[juce::jlimit (0, 2, v.part)];
@@ -177,7 +178,7 @@ namespace chordzimmer::ui
 
     bool TrackEditor::isShowing (const juce::String& paramId) const
     {
-        for (auto* c : { &enable, &link, &part, &octave, &bassOctave, &bassNote, &rhythm, &velocity, &fitTo, &channel })
+        for (auto* c : { &enable, &link, &part, &octave, &bassOctave, &bassNote, &rhythm, &velocity, &fitTo, &channel, &lane })
             if (c->getParamId() == paramId)
                 return c->isVisible();
         return false;
@@ -187,12 +188,12 @@ namespace chordzimmer::ui
     {
         std::vector<ParamControl*> shown;
         if (view.part == (int) TrackPart::Melody)
-            shown = { &octave, &channel };
+            shown = { &lane, &octave, &channel };
         else if (view.part == (int) TrackPart::Bass)
             shown = { &bassOctave, &bassNote, &rhythm, &velocity, &channel };
         else
             shown = { &fitTo, &channel };
-        for (auto* c : { &octave, &bassOctave, &bassNote, &rhythm, &velocity, &fitTo })
+        for (auto* c : { &lane, &octave, &bassOctave, &bassNote, &rhythm, &velocity, &fitTo })
             c->setVisible (std::find (shown.begin(), shown.end(), c) != shown.end());
 
         // Two columns of captioned controls under the part's title.

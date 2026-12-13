@@ -8,9 +8,9 @@
 //
 // Its part:
 //
-//   Melody  the leader's melody lane (1.7), on this track's channel, Octave up or down; the
-//           leader stops sending it on channel 2 while a Track plays it. Sync only (a Preview
-//           clock can't be followed exactly).
+//   Melody  one of the leader's melody lanes (1.7; Lane 1-4 since 1.12), on this track's
+//           channel, Octave up or down; the leader stops sending that lane on its channel while
+//           a Track plays it. Sync only (a Preview clock can't be followed exactly).
 //   Bass    each chord's bass note (its lowest: the slash bass, else the root, as voiced), or its
 //           root, in the octave chosen (Live's numbering: C1 = MIDI 36), at Velocity; Hold for
 //           the chord, or struck again every beat or eighth while the host plays
@@ -46,6 +46,7 @@ namespace chordzimmer
         int link = 1;                     // 0 Off, 1-4 A-D
         TrackPart part = TrackPart::Melody;
         int octave = 0;                   // Melody: -3 … 3 octaves
+        int lane = 0;                     // Melody: the leader's lane, 0 … maxMelodyLanes-1 (1.12)
         int bassOctave = 1;               // Bass: C1 = 36 … (-1 … 4)
         BassRhythm rhythm = BassRhythm::Hold;
         BassNote bassNote = BassNote::Bass;
@@ -141,10 +142,12 @@ namespace chordzimmer
 
             bool scoreChanged = false;
             const bool linkedNow = s.enabled && s.link >= 1 && follower.read (mem, s.link, nowMs, scoreChanged);
-            if ((! linkedNow && linked) || s.part != part || s.link != link)
+            const int laneNow = s.lane < 0 ? 0 : (s.lane >= maxMelodyLanes ? maxMelodyLanes - 1 : s.lane);
+            if ((! linkedNow && linked) || s.part != part || s.link != link || laneNow != melody.laneIndex())
             {
                 releaseGenerated (0, out);
                 chord = {};
+                melody.setLane (laneNow, melodyChannel);   // nothing sounds now
             }
             linked = linkedNow;
             part = s.part;
@@ -156,7 +159,7 @@ namespace chordzimmer
             const bool syncPlay = linked && score.play != 0 && (SyncMode) score.sync == SyncMode::Sync && ! timeline.empty();
             following = syncPlay && clock.isPlaying();
             if (linked && s.part == TrackPart::Melody)
-                LinkFollower::claimMelody (mem, s.link, nowMs);
+                LinkFollower::claimMelody (mem, s.link, laneNow, nowMs);
             if (linked && ! following)
                 setChord (s, trackChordOf (follower.live()), 0, false, out);
 

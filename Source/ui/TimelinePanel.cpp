@@ -115,27 +115,107 @@ namespace chordzimmer::ui
     }
 
     //==========================================================================
+    void MelodyLaneTabs::set (int current, const ChordProgression& prog)
+    {
+        std::array<int, maxMelodyLanes> c {};
+        for (const auto& n : prog.melody)
+            ++c[(size_t) juce::jlimit (0, maxMelodyLanes - 1, (int) n.lane)];
+        if (current == lane && c == counts)
+            return;
+        lane = current;
+        counts = c;
+        updateTip();
+        repaint();
+    }
+
+    int MelodyLaneTabs::laneAtX (float x) const noexcept
+    {
+        const float w = (float) getWidth() / (float) maxMelodyLanes;
+        return w > 0.0f ? juce::jlimit (0, maxMelodyLanes - 1, (int) std::floor (x / w)) : 0;
+    }
+
+    void MelodyLaneTabs::updateTip()
+    {
+        const int l = hover >= 0 ? hover : lane;
+        const int n = counts[(size_t) l];
+        juce::String tip = "Lane " + juce::String (l + 1) + ": " + (n == 0 ? juce::String ("no notes") : juce::String (n) + (n == 1 ? " note" : " notes"))
+                         + ", on MIDI channel " + juce::String (melodyLaneChannel (l) + 1)
+                         + " (a ChordZimmer Track set to Lane " + juce::String (l + 1) + " plays it instead).";
+        tip << (l == lane ? " The roll edits it; the other lanes show faintly." : " Click to edit it.");
+        setTooltip (tip);
+    }
+
+    void MelodyLaneTabs::paint (juce::Graphics& g)
+    {
+        const auto area = getLocalBounds().toFloat();
+        const float w = area.getWidth() / (float) maxMelodyLanes;
+        for (int l = 0; l < maxMelodyLanes; ++l)
+        {
+            const auto r = juce::Rectangle<float> (area.getX() + (float) l * w, area.getY(), w, area.getHeight()).reduced (1.5f, 1.0f);
+            const auto c = laneColour (l);
+            const bool on = l == lane;
+            g.setColour (on ? c.withAlpha (0.85f) : (l == hover ? colours::text.withAlpha (0.10f) : colours::text.withAlpha (0.04f)));
+            g.fillRoundedRectangle (r, 5.0f);
+            g.setColour (on ? c : c.withAlpha (0.55f));
+            g.drawRoundedRectangle (r.reduced (0.5f), 5.0f, 1.0f);
+            g.setColour (on ? night::bgTop : colours::text.withAlpha (counts[(size_t) l] > 0 ? 0.9f : 0.5f));
+            g.setFont (font (11.5f, true));
+            if (counts[(size_t) l] > 0)
+                g.fillEllipse (r.getRight() - 7.0f, r.getY() + 3.5f, 3.5f, 3.5f);   // a dot: the lane has notes
+            g.drawText (juce::String (l + 1), r, juce::Justification::centred);
+        }
+    }
+
+    void MelodyLaneTabs::mouseDown (const juce::MouseEvent& e)
+    {
+        if (onPick != nullptr)
+            onPick (laneAtX (e.position.x));
+    }
+
+    void MelodyLaneTabs::mouseMove (const juce::MouseEvent& e)
+    {
+        const int h = laneAtX (e.position.x);
+        if (h == hover)
+            return;
+        hover = h;
+        updateTip();
+        repaint();
+    }
+
+    void MelodyLaneTabs::mouseExit (const juce::MouseEvent&)
+    {
+        hover = -1;
+        updateTip();
+        repaint();
+    }
+
+    //==========================================================================
     MelodyDragHandle::MelodyDragHandle (ChordZimmerProcessor& p) : processor (p)
     {
         setComponentID ("ui.dragMelody");
         setMouseCursor (juce::MouseCursor::DraggingHandCursor);
     }
 
-    void MelodyDragHandle::update (const ChordProgression& prog, int beatsPerBar)
+    void MelodyDragHandle::update (const ChordProgression& prog, int beatsPerBar, int lane)
     {
-        const int n = (int) prog.melody.size();
+        // The lane picked (1.12).
+        const int n = melodyLaneCount (prog, lane);
+        const bool several = melodyLanesUsed (prog) > 1u || lane > 0;
+        const juce::String which = several ? "lane " + juce::String (lane + 1) : juce::String ("the melody");
         juce::String text = "Drag melody", tip;
         if (n == 0)
-            tip = "Drag melody: put notes in the melody lane first";
+            tip = several ? "Drag melody: lane " + juce::String (lane + 1) + " has no notes yet" : juce::String ("Drag melody: put notes in the melody lane first");
         else
         {
             int last = 0;
             for (const auto& m : prog.melody)
-                last = juce::jmax (last, (int) m.end());
+                if (m.lane == lane)
+                    last = juce::jmax (last, (int) m.end());
             text << ": " << n << (n == 1 ? " note" : " notes");
-            tip << "Drag into a track: the melody (" << n << (n == 1 ? " note, " : " notes, ") << lengthText (last, beatsPerBar)
+            tip << "Drag into a track: " << which << " (" << n << (n == 1 ? " note, " : " notes, ") << lengthText (last, beatsPerBar)
                 << ") as a MIDI clip of its own, from the timeline's start.";
         }
+        exportLane = lane;
         enabled = n > 0;
         if (text != label)
         {
@@ -157,7 +237,7 @@ namespace chordzimmer::ui
         if (dragging || ! enabled || e.getDistanceFromDragStart() < 4)
             return;
         juce::String error;
-        const auto file = processor.writeMelodyExport (error);
+        const auto file = processor.writeMelodyExport (error, exportLane);
         if (! file.existsAsFile())
         {
             setTooltip (error);
@@ -187,6 +267,8 @@ namespace chordzimmer::ui
     {
         addAndMakeVisible (dragHandle);
         addChildComponent (melodyHandle);
+        addChildComponent (laneTabs);
+        laneTabs.onPick = [this] (int lane) { setMelodyLane (lane); };
         melodyButton.setComponentID ("ui.melody");
         melodyButton.setClickingTogglesState (true);
         melodyButton.onClick = [this]
@@ -289,7 +371,8 @@ namespace chordzimmer::ui
             dirty = true;
         }
         dragHandle.update (model, selected, homeKey, homeScale, beatsPerBar);
-        melodyHandle.update (model, beatsPerBar);
+        melodyHandle.update (model, beatsPerBar, melodyLane);
+        laneTabs.set (melodyLane, model);
         if (dirty)
             repaint();
     }
@@ -766,13 +849,19 @@ namespace chordzimmer::ui
         const auto r = getLocalBounds().reduced (padding);
         scrollBar.setBounds (r.withTop (r.getBottom() - scrollHeight));
         auto titleRow = r.withHeight (titleHeight);
-        dragHandle.setBounds (titleRow.removeFromRight (dragHandleWidth).reduced (0, 1).translated (0, -2));
+        // A narrow window with the roll shown (1.12: the lane tabs too): Drag MIDI gives up some
+        // width so the row still clears the TIMELINE title.
+        const int wanted = titleButtonsWidth() + titleLabelWidth;
+        dragWidth = dragHandleWidth - juce::jlimit (0, dragHandleWidth - minDragHandleWidth, wanted - titleRow.getWidth());
+        dragHandle.setBounds (titleRow.removeFromRight (dragWidth).reduced (0, 1).translated (0, -2));
         titleRow.removeFromRight (6);
         importButton.setBounds (titleRow.removeFromRight (importButtonWidth).reduced (0, 1).translated (0, -2));
         titleRow.removeFromRight (6);
         melodyButton.setBounds (titleRow.removeFromRight (melodyButtonWidth).reduced (0, 1).translated (0, -2));
         titleRow.removeFromRight (6);
         melodyHandle.setBounds (titleRow.removeFromRight (melodyHandleWidth).reduced (0, 1).translated (0, -2));
+        titleRow.removeFromRight (6);
+        laneTabs.setBounds (titleRow.removeFromRight (laneTabsWidth).reduced (0, 1).translated (0, -2));
         titleRow.removeFromRight (6);
         velocityButton.setBounds (titleRow.removeFromRight (velocityButtonWidth).reduced (0, 1).translated (0, -2));
         clampPitchScroll();
@@ -801,7 +890,7 @@ namespace chordzimmer::ui
             g.drawText (juce::String (prog.numSections()) + (prog.numSections() == 1 ? " section, " : " sections, ") + juce::String (prog.numChords())
                             + (prog.numChords() == 1 ? " chord, " : " chords, ") + lengthText (prog.totalTicks(), beatsPerBar),
                         getLocalBounds().reduced (padding).removeFromTop (titleHeight)
-                            .withTrimmedRight (dragHandleWidth + importButtonWidth + melodyButtonWidth + 28 + (melodyOn ? melodyHandleWidth + velocityButtonWidth + 12 : 0)),
+                            .withTrimmedRight (titleButtonsWidth() - dragHandleWidth + dragWidth + 10),
                         juce::Justification::centredRight);
         }
 

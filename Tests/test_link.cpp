@@ -40,6 +40,7 @@ namespace
         std::vector<MidiEvent> trackIn;   // keys into the Track (absolute samples in `sample`)
         std::vector<int64_t> trackInAt;
         int mainChannel2 = 0;             // the leader's melody notes on channel 2
+        int mainChannel3 = 0;             // and on channel 3 (lane 2, 1.12)
         size_t nextIn = 0;
 
         Rig() { mem->ready(); }
@@ -51,6 +52,8 @@ namespace
                 for (const auto& e : out)
                     if (e.isNoteOn() && e.channel() == melodyChannel)
                         ++mainChannel2;
+                    else if (e.isNoteOn() && e.channel() == melodyLaneChannel (1))
+                        ++mainChannel3;
                 if (trackFirst)
                     runTrack (h, t, n);
                 lead (h, t);
@@ -87,7 +90,7 @@ namespace
             live.lowest = (int8_t) (lowest >= 0 ? lowest % 12 : -1);
             live.hostPlaying = t.playing ? 1 : 0;
             status = leader.publish (mem.get(), 1, (int64_t) nowMs, score, changed, live);
-            h.settings.melody = ! status.melodyTaken;
+            h.settings.melodyLanes = 0xfu & ~status.lanesTaken;
         }
 
         void runTrack (Host& h, const Transport& t, int n)
@@ -332,9 +335,32 @@ int main()
         e.note (2.0, 4.0, 64, 80);
         int64_t worst = 0;
         const auto why = compare (rig.hits, e.hits, worst, 1);
-        check (why.empty() && rig.status.melodyTaken && rig.mainChannel2 <= 1,
+        check (why.empty() && rig.status.lanesTaken == 1u && rig.mainChannel2 <= 1,
                "Melody: the lane an octave down on the Track's channel; the leader stops sending it on channel 2 a block later ("
                    + std::to_string (rig.mainChannel2) + " sent)" + why);
+    }
+    {
+        // 1.12: a Track on Lane 2 plays lane 2; the leader keeps lane 1 on channel 2 and stops
+        // sending lane 2 on channel 3.
+        auto withLanes = song;
+        withLanes.melody = { { 0, 96, 72, 100, 0 }, { 0, 192, 79, 90, 1 }, { 192, 96, 81, 70, 1 }, { 384, 96, 74, 100, 0 } };
+        Host h (48000.0, 120.0);
+        h.engine->setTimeline (makeTimeline (withLanes));
+        h.settings.play = true;
+        h.settings.loop = false;
+        Rig rig;
+        rig.ts.part = TrackPart::Melody;
+        rig.ts.lane = 1;
+        rig.attach (h);
+        h.run (h.at (6.0), 128);
+        Expect e (h.spq());
+        e.note (0.0, 2.0, 79, 90);
+        e.note (2.0, 3.0, 81, 70);
+        int64_t worst = 0;
+        const auto why = compare (rig.hits, e.hits, worst, 1);
+        check (why.empty() && rig.status.lanesTaken == 2u && rig.mainChannel2 == 2 && rig.mainChannel3 <= 1,
+               "Lane 2 on the Track: its two notes there; the leader still plays lane 1 on channel 2 (" + std::to_string (rig.mainChannel2)
+                   + " notes) and stops lane 2 on channel 3 a block later (" + std::to_string (rig.mainChannel3) + " sent)" + why);
     }
     {
         Host h (48000.0, 120.0);

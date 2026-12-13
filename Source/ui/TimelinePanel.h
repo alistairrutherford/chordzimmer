@@ -55,6 +55,11 @@
 // a note it puts down past the last chord holds that chord on to the end of the note's bar
 // (Melody.h's holdForMelody), so it plays. The ruler: in Preview mode, a click plays from there.
 //
+// Since 1.12 there are four melody lanes, picked with the tabs 1-4 beside Drag melody: the roll
+// edits the lane picked, and the others show faintly in their tab's colour (a click on one of
+// them adds to the lane picked). Each lane plays on its own channel (lane 1 on 2, lane 2 on 3 …)
+// unless a ChordZimmer Track set to it plays it; Drag melody carries the lane picked.
+//
 // Keys (the editor passes them on, PLAN.md §5): Delete, Cmd-C / X / V (at the marker), Cmd-D
 // (duplicate in place), ← →, Cmd +/- (zoom). The wheel scrolls; Alt+Shift+wheel zooms. The
 // selection is the loop region (ChordZimmerProcessor::setLoopSelection).
@@ -100,7 +105,7 @@ namespace chordzimmer::ui
     {
     public:
         explicit MelodyDragHandle (ChordZimmerProcessor&);
-        void update (const ChordProgression&, int beatsPerBar);
+        void update (const ChordProgression&, int beatsPerBar, int lane = 0);
         const juce::String& getLabel() const noexcept { return label; }
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
@@ -111,6 +116,28 @@ namespace chordzimmer::ui
         ChordZimmerProcessor& processor;
         juce::String label;
         bool enabled = false, dragging = false;
+        int exportLane = 0;
+    };
+
+    // The melody lanes' tabs (1.12): 1-4 beside Drag melody while the roll shows. The lane edited
+    // is filled in its colour; a lane with notes has a dot.
+    class MelodyLaneTabs : public juce::Component,
+                           public juce::SettableTooltipClient
+    {
+    public:
+        MelodyLaneTabs() { setComponentID ("ui.melodyLane"); }
+        void set (int current, const ChordProgression&);
+        void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseMove (const juce::MouseEvent&) override;
+        void mouseExit (const juce::MouseEvent&) override;
+        int laneAtX (float x) const noexcept;
+        std::function<void (int)> onPick;
+
+    private:
+        void updateTip();
+        int lane = 0, hover = -1;
+        std::array<int, maxMelodyLanes> counts {};
     };
 
     class TimelinePanel : public juce::Component,
@@ -184,6 +211,11 @@ namespace chordzimmer::ui
         bool melodyShown() const noexcept { return melodyOn; }
         std::function<void (bool)> onMelodyShown;                        // the button: to save it and lay out again
         juce::TextButton melodyButton { "Melody" };
+        // The lane edited (1.12; 0 … maxMelodyLanes-1): its notes are the roll's, the others faint.
+        void setMelodyLane (int);
+        int melodyLaneShown() const noexcept { return melodyLane; }
+        std::function<void (int)> onMelodyLane;                          // a tab picked: to save it
+        MelodyLaneTabs laneTabs;
         juce::Rectangle<int> laneArea() const;                           // empty while it's hidden
         juce::Rectangle<int> keyboardArea() const;                       // the roll's keyboard (its left edge)
         juce::Rectangle<int> gripArea() const;                           // its bottom edge: drag for its height
@@ -194,7 +226,8 @@ namespace chordzimmer::ui
         double laneTickAt (float x) const;
         float laneX (long long tick) const;
         juce::Rectangle<float> noteBounds (const MelodyNote&) const;
-        int noteAt (juce::Point<float>) const;                           // a melody note's index, or -1
+        int noteAt (juce::Point<float>) const;                           // a note of the lane edited: its index, or -1
+        int otherLaneNoteAt (juce::Point<float>) const;                  // a note of another lane, or -1
         int selectedNote() const noexcept;                               // the first selected note's index, or -1
         void selectNote (int index);                                     // just that one (-1: none)
         int addNoteAt (juce::Point<float>);                              // a click on empty space; its index, or -1
@@ -391,6 +424,7 @@ namespace chordzimmer::ui
 
         // The melody lane, the piano roll since 1.9.
         bool melodyOn = false;
+        int melodyLane = 0;               // the lane edited (1.12)
         int rollHeight = defaultRollHeight;
         float rowHeight = 8.0f;           // pixels a semitone (zoomed with Alt+wheel)
         double pitchScroll = 60.0;        // the pitch at the roll's bottom edge (scrolled with the wheel)
@@ -418,7 +452,14 @@ namespace chordzimmer::ui
         int renaming = -1;
 
         static constexpr int padding = 10, titleHeight = 22, rulerHeight = 14, tabHeight = 20, scrollHeight = 8;
-        static constexpr int dragHandleWidth = 200, importButtonWidth = 96, melodyButtonWidth = 64, melodyHandleWidth = 120;
+        static constexpr int dragHandleWidth = 200, importButtonWidth = 96, melodyButtonWidth = 64, melodyHandleWidth = 120, laneTabsWidth = 92;
+        static constexpr int minDragHandleWidth = 150, titleLabelWidth = 84;
+        // The title row's buttons at full width, with their gaps.
+        int titleButtonsWidth() const noexcept
+        {
+            return dragHandleWidth + importButtonWidth + melodyButtonWidth + 18 + (melodyOn ? melodyHandleWidth + laneTabsWidth + velocityButtonWidth + 18 : 0);
+        }
+        int dragWidth = dragHandleWidth;  // as laid out
         static constexpr int laneGap = 6, keyboardWidth = 26, gripHeight = 5, velocityButtonWidth = 70;
         static constexpr float minRowHeight = 4.0f, maxRowHeight = 22.0f;
         std::unique_ptr<juce::FileChooser> chooser;

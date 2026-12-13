@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.12.0 (2026-12-13): melody lanes
+
+- **Four melody lanes**: tabs 1–4 beside Drag melody pick the lane the piano roll edits. The other
+  lanes show faintly in their tab's colour, and the hover text names a faint note's lane; a click
+  there adds to the lane picked. A tab with notes has a dot; its hover text gives the count and
+  channel. The lane picked is saved with the plug-in. Each lane holds up to 512 notes, and notes of
+  one pitch may overlap in different lanes.
+- **Each lane on its own channel**: lane 1 on MIDI channel 2 (as before), lane 2 on 3, lane 3 on 4,
+  lane 4 on 5. The roll's previews (its keyboard, a note dragged or let go) sound on the lane
+  picked's channel too.
+- **ChordZimmer Track's Lane**: with Part on Melody, Lane 1–4 picks the lane it plays. ChordZimmer
+  stops sending that lane only, so one Track per lane gives each melody its own instrument. Sets
+  saved before 1.12 open on Lane 1.
+- The roll's edits act on the lane picked: Select all, the box, Clear lane (was Clear melody),
+  Keep ghost notes, paste. **Drag melody** carries the lane picked (`Melody.mid` for lane 1,
+  `Melody 2.mid` …).
+- Saved text: a melody all in lane 1 is written as before (`czp2`), so it still opens in 1.7–1.11;
+  with a note in another lane it's `czp3`, each melody token with its lane. The link's shared
+  memory changes layout, so ChordZimmer and ChordZimmer Track must both be 1.12.
+- `test_lanes` (new: lanes side by side, the saved text and its strict reading, the edits that take
+  a lane, the Timeline, playback of each lane on its channel and a lane switched off, at every
+  block size); `test_link` (a Track on Lane 2 while ChordZimmer keeps lane 1); the snapshot test
+  (the tabs, a faint note's text, adding in each lane, Select all, the drag-out file, saving the
+  lane picked, the narrowest window, a Track on Lane 2), with new `editor-roll-lanes` and
+  `track-lane` references.
+
 ## 1.11.0 (2026-12-13): the outline, notes past the end, the ruler
 
 Published as a GitHub release, as a universal macOS zip with both plug-ins and the Standalone

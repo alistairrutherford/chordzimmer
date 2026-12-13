@@ -83,7 +83,7 @@ namespace chordzimmer
         int pattern = 0;                  // Pattern: A-D (the editor's slot preview)
         int outputChannel = 0;            // 0..15
         ChordFxSettings fx;
-        bool melody = true;               // 1.8: the melody lane plays here (off while a ChordZimmer Track plays it)
+        unsigned melodyLanes = 0xfu;      // 1.12: the melody lanes played here (bit 0 the first; a lane a ChordZimmer Track plays is off)
 
         // Analyse, Detect or Listen: the input passes through and is listened to; no chords play.
         bool listening() const noexcept { return analysing || capturing || collecting; }
@@ -102,7 +102,12 @@ namespace chordzimmer
     class ChordEngine
     {
     public:
-        ChordEngine() { refreshChords (0, nullptr); }
+        ChordEngine()
+        {
+            for (int l = 0; l < maxMelodyLanes; ++l)
+                melodies[(size_t) l].setLane (l, melodyLaneChannel (l));
+            refreshChords (0, nullptr);
+        }
 
         // The timeline that Play plays (audio thread, before process()).
         void setTimeline (const Timeline& t) noexcept
@@ -207,10 +212,11 @@ namespace chordzimmer
                 triggers.clear();
                 playOn = s.enabled && s.play && ! s.listening();
                 player.generate (PlayerSettings { playOn, s.sync, s.loop, s.startBar }, timeline, clock, seg, g.end - g.start, triggers, g.start);
-                if (s.melody)
-                    melody.generate (player, timeline, clock.samplesPerQuarter(), g.start, g.end, melodyOut);   // 1.7: channel 2, no effects
-                else if (seg == 0)
-                    melody.releaseAll (g.start, melodyOut);   // 1.8: a Track plays it
+                for (int l = 0; l < maxMelodyLanes; ++l)
+                    if (s.melodyLanes >> l & 1u)
+                        melodies[(size_t) l].generate (player, timeline, clock.samplesPerQuarter(), g.start, g.end, melodyOut);   // 1.7: channel 2 (1.12: lane 2 on 3 …), no effects
+                    else if (seg == 0)
+                        melodies[(size_t) l].releaseAll (g.start, melodyOut);   // 1.8: a Track plays it
                 if (previewEnd >= 0 && previewEnd < clock.blockStart() + g.end)
                 {
                     const auto at = previewEnd - clock.blockStart();
@@ -282,7 +288,8 @@ namespace chordzimmer
         {
             performer.killAll (sample, out);
             voices.releaseAll (sample, out);
-            melody.releaseAll (sample, out);
+            for (auto& m : melodies)
+                m.releaseAll (sample, out);
             held = {};
             player.reset();
             previewEnd = -1;
@@ -625,8 +632,8 @@ namespace chordzimmer
         std::array<HeldKey, 128> held {};
         EventBuffer<256> injected;
         ProgressionPlayer player;
-        MelodyPlayer melody;
-        EventBuffer<512> melodyOut;       // this block's melody events, merged into the output at its end
+        std::array<MelodyPlayer, maxMelodyLanes> melodies;   // one per lane (1.12)
+        EventBuffer<1024> melodyOut;      // this block's melody events, merged into the output at its end
         TimelineTriggers<256> triggers;
         Timeline timeline;
         bool timelineChanged = false;

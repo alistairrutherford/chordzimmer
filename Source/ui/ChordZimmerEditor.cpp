@@ -8,7 +8,7 @@ namespace chordzimmer
         const juce::Identifier keyboardId ("keyboard"), widthId ("width"), heightId ("height"),
                                paletteFifthsId ("paletteFifths"), paletteScaleId ("paletteScale"), snapId ("snap"), zoomId ("zoom"),
                                followId ("follow"), lensId ("relationsLens"), guideId ("guide"),
-                               twoKeysId ("twoKeys"), secondScaleId ("secondScale"), melodyId ("melody"), rollHeightId ("rollHeight");
+                               twoKeysId ("twoKeys"), secondScaleId ("secondScale"), melodyId ("melody"), rollHeightId ("rollHeight"), melodyLaneId ("melodyLane");
     }
 
     ChordZimmerEditor::ChordZimmerEditor (ChordZimmerProcessor& p)
@@ -70,6 +70,8 @@ namespace chordzimmer
         // The melody lane (1.7): saved with the plug-in, hidden at first.
         timeline.setRollHeight ((int) ui.getProperty (rollHeightId, ui::TimelinePanel::defaultRollHeight));
         timeline.setMelodyShown ((bool) ui.getProperty (melodyId, false));
+        timeline.setMelodyLane ((int) ui.getProperty (melodyLaneId, 0));   // 1.12: the lane edited
+        timeline.onMelodyLane = [this] (int lane) { processor.uiState.setProperty (melodyLaneId, lane, nullptr); };
         timeline.onMelodyShown = [this] (bool on)
         {
             // The window grows by the lane (as far as it can), so the palette keeps its rows.
@@ -388,7 +390,7 @@ namespace chordzimmer
         // heard, the bars; the chord's notes; its length), when they have something to say.
         juce::String live;
         if (key == params::analyse || key == "ui.export" || key == "ui.dragSelection" || key == "display.palette" || key == "display.timeline"
-            || key == "display.melody" || key == "display.next")
+            || key == "display.melody" || key == "display.next" || key == "ui.melodyLane")
             if (auto* tip = dynamic_cast<juce::TooltipClient*> (c))
                 live = tip->getTooltip();
         info.showKey (key, live);

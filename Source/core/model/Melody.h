@@ -30,13 +30,17 @@
 namespace chordzimmer
 {
     constexpr int melodyChannel = 1;          // MIDI channel 2, counted from 0
+
+    // The channel ChordZimmer plays melody lane `lane` on (1.12): the first on 2, the second on
+    // 3, and so on (counted from 0).
+    constexpr int melodyLaneChannel (int lane) noexcept { return melodyChannel + lane; }
     constexpr int minMelodyPitch = 0, maxMelodyPitch = 127;
 
     namespace melody_detail
     {
         inline bool overlaps (const MelodyNote& a, const MelodyNote& b) noexcept
         {
-            return a.pitch == b.pitch && a.start < b.end() && b.start < a.end();
+            return a.pitch == b.pitch && a.lane == b.lane && a.start < b.end() && b.start < a.end();
         }
 
         inline MelodyNote clamped (MelodyNote n) noexcept
@@ -45,6 +49,7 @@ namespace chordzimmer
             n.ticks = std::clamp (n.ticks, 1, maxChordTicks);
             n.velocity = (uint8_t) std::clamp ((int) n.velocity, 1, 127);
             n.pitch = (uint8_t) std::clamp ((int) n.pitch, minMelodyPitch, maxMelodyPitch);
+            n.lane = (uint8_t) std::clamp ((int) n.lane, 0, maxMelodyLanes - 1);
             return n;
         }
 
@@ -53,9 +58,9 @@ namespace chordzimmer
             std::stable_sort (notes.begin(), notes.end(), [] (const MelodyNote& a, const MelodyNote& b) { return a.before (b); });
         }
 
-        // Puts `n` into `notes` (sorted, no same-pitch overlaps): an earlier note of its pitch
-        // that it overlaps ends where it starts; one starting inside it goes. The index it lands
-        // at, or -1 when the list is full.
+        // Puts `n` into `notes` (sorted, no same-pitch overlaps in a lane): an earlier note of its
+        // pitch and lane that it overlaps ends where it starts; one starting inside it goes. The
+        // index it lands at, or -1 when its lane is full (`limit` notes).
         inline int place (std::vector<MelodyNote>& notes, MelodyNote n, int limit)
         {
             n = clamped (n);
@@ -71,7 +76,7 @@ namespace chordzimmer
                     kept.push_back (m);
                 }
             }
-            if ((int) kept.size() >= limit)
+            if (std::count_if (kept.begin(), kept.end(), [&n] (const MelodyNote& m) { return m.lane == n.lane; }) >= limit)
                 return -1;
             kept.push_back (n);
             sort (kept);
@@ -129,12 +134,26 @@ namespace chordzimmer
         return melody_detail::place (p.melody, n, maxMelodyNotes);
     }
 
-    inline bool clearMelody (ChordProgression& p)
+    // Lane `lane`'s notes go (-1: every lane's).
+    inline bool clearMelody (ChordProgression& p, int lane = -1)
     {
-        if (p.melody.empty())
-            return false;
-        p.melody.clear();
-        return true;
+        const auto before = p.melody.size();
+        p.melody.erase (std::remove_if (p.melody.begin(), p.melody.end(), [lane] (const MelodyNote& n) { return lane < 0 || n.lane == lane; }),
+                        p.melody.end());
+        return p.melody.size() != before;
+    }
+
+    // How many notes lane `lane` holds; which lanes hold any (bit 0 the first).
+    inline int melodyLaneCount (const ChordProgression& p, int lane) noexcept
+    {
+        return (int) std::count_if (p.melody.begin(), p.melody.end(), [lane] (const MelodyNote& n) { return n.lane == lane; });
+    }
+    inline unsigned melodyLanesUsed (const ChordProgression& p) noexcept
+    {
+        unsigned m = 0;
+        for (const auto& n : p.melody)
+            m |= 1u << n.lane;
+        return m;
     }
 
     inline bool clearGhosts (ChordProgression& p)
@@ -145,14 +164,17 @@ namespace chordzimmer
         return true;
     }
 
-    // The ghost notes become melody notes (over any melody notes they overlap), up to the
-    // melody's limit; the ghosts go.
-    inline bool keepGhosts (ChordProgression& p)
+    // The ghost notes become notes of lane `lane` (over any of its notes they overlap), up to the
+    // lane's limit; the ghosts go.
+    inline bool keepGhosts (ChordProgression& p, int lane = 0)
     {
         if (p.ghosts.empty())
             return false;
-        for (const auto& g : p.ghosts)
+        for (auto g : p.ghosts)
+        {
+            g.lane = (uint8_t) std::clamp (lane, 0, maxMelodyLanes - 1);
             melody_detail::place (p.melody, g, maxMelodyNotes);
+        }
         p.ghosts.clear();
         return true;
     }
@@ -167,17 +189,17 @@ namespace chordzimmer
     }
 
     //==========================================================================
-    // The piano roll (1.9): edits on several notes at once. A note is named by its value (start
-    // and pitch pick out one: two notes of a pitch never overlap), so a selection survives the
+    // The piano roll (1.9): edits on several notes at once. A note is named by its value (start,
+    // pitch and lane pick out one: two notes of a pitch in a lane never overlap), so a selection survives the
     // re-sorting an edit does. Each returns the notes as they landed (the new selection), empty
     // when nothing changed. A group moves, copies and resizes as a whole: its shift is held back
     // where one of its notes would leave the timeline or the MIDI range, so its shape stays.
 
-    // Where `n` is in the melody (start and pitch), or -1.
+    // Where `n` is in the melody (start, pitch and lane), or -1.
     inline int findMelodyNote (const ChordProgression& p, const MelodyNote& n) noexcept
     {
         for (int i = 0; i < (int) p.melody.size(); ++i)
-            if (p.melody[(size_t) i].start == n.start && p.melody[(size_t) i].pitch == n.pitch)
+            if (p.melody[(size_t) i].same (n))
                 return i;
         return -1;
     }
@@ -218,7 +240,7 @@ namespace chordzimmer
             std::vector<MelodyNote> landed;
             for (const auto& m : placed)
                 for (const auto& x : melody)
-                    if (x.start == m.start && x.pitch == m.pitch)
+                    if (x.same (m))
                     {
                         landed.push_back (x);
                         break;
@@ -312,14 +334,14 @@ namespace chordzimmer
         return ! present.empty();
     }
 
-    // The notes touching ticks [from, to) with pitches low … high (a selection box).
-    inline std::vector<MelodyNote> melodyNotesIn (const ChordProgression& p, int from, int to, int low, int high)
+    // Lane `lane`'s notes touching ticks [from, to) with pitches low … high (a selection box).
+    inline std::vector<MelodyNote> melodyNotesIn (const ChordProgression& p, int from, int to, int low, int high, int lane = 0)
     {
         if (to < from) std::swap (from, to);
         if (high < low) std::swap (low, high);
         std::vector<MelodyNote> out;
         for (const auto& n : p.melody)
-            if (n.start < std::max (to, from + 1) && n.end() > from && n.pitch >= low && n.pitch <= high)
+            if (n.lane == lane && n.start < std::max (to, from + 1) && n.end() > from && n.pitch >= low && n.pitch <= high)
                 out.push_back (n);
         return out;
     }
@@ -348,8 +370,9 @@ namespace chordzimmer
         return clip;
     }
 
-    // `clip` with its first note at `at`, over what's there; the pasted notes.
-    inline std::vector<MelodyNote> pasteMelodyNotes (ChordProgression& p, const MelodyClip& clip, int at)
+    // `clip` with its first note at `at`, in lane `lane` (-1: the lanes they came from), over
+    // what's there; the pasted notes.
+    inline std::vector<MelodyNote> pasteMelodyNotes (ChordProgression& p, const MelodyClip& clip, int at, int lane = -1)
     {
         if (clip.empty())
             return {};
@@ -358,6 +381,8 @@ namespace chordzimmer
         for (auto n : clip.notes)
         {
             n.start += std::max (0, at);
+            if (lane >= 0)
+                n.lane = (uint8_t) lane;
             n = melody_detail::clamped (n);
             if (melody_detail::place (melody, n, maxMelodyNotes) < 0)
                 break;
@@ -522,10 +547,10 @@ namespace chordzimmer
         return roles[(size_t) (n.pitch % 12)];
     }
 
-    // The melody as a clip (its drag-out): one track of the notes at `ppq` 960, with the tempo
-    // and meter, named `name`. Empty notes for an empty melody.
+    // Lane `lane` as a clip (its drag-out; -1: every lane): one track of the notes at `ppq` 960,
+    // with the tempo and meter, named `name`. Empty notes for an empty lane.
     inline MidiSong renderMelody (const ChordProgression& p, double bpm, int numerator = 4, int denominator = 4,
-                                  const std::string& name = "Melody")
+                                  const std::string& name = "Melody", int lane = -1)
     {
         MidiSong song;
         song.ppq = 960;
@@ -535,7 +560,8 @@ namespace chordzimmer
         song.name = name;
         const int64_t scale = song.ppq / ticksPerBeat;
         for (const auto& n : p.melody)
-            song.notes.push_back ({ n.start * scale, n.end() * scale, n.pitch, n.velocity, 0, 0 });
+            if (lane < 0 || n.lane == lane)
+                song.notes.push_back ({ n.start * scale, n.end() * scale, n.pitch, n.velocity, 0, 0 });
         return song;
     }
 }

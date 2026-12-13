@@ -12,8 +12,9 @@
 // ChordZimmer Track instances on the link read both. A Track runs its own ProgressionPlayer on
 // the score and its own host clock, so while the timeline plays in Sync it follows the chord
 // lines on the same samples as the leader, with no block's delay; otherwise (Preview, chords
-// played from the keys) it follows the live record a block behind. A Track playing the melody
-// lane tells the leader so (melodyClaim), and the leader stops sending it on channel 2.
+// played from the keys) it follows the live record a block behind. A Track playing a melody
+// lane tells the leader so (melodyClaim, one per lane since 1.12), and the leader stops sending
+// that lane on its channel.
 //
 // The two are separate plug-ins (separate binaries), so the link lives in named shared memory
 // (SharedLink.h), not in a static: every instance on the machine maps the same LinkMemory, even
@@ -139,7 +140,7 @@ namespace chordzimmer
         {
             std::atomic<uint64_t> owner { 0 };         // the leader's id, 0 for none
             std::atomic<int64_t> ownerBeat { 0 };      // its heartbeat (ms, steady clock)
-            std::atomic<int64_t> melodyClaim { 0 };    // when a Track last played the melody (ms)
+            std::array<std::atomic<int64_t>, maxMelodyLanes> melodyClaim {};   // when a Track last played each melody lane (ms; 1.12)
             std::atomic<int64_t> followerBeat { 0 };   // when a Track last followed (ms)
             link_detail::Record<link_detail::liveWords> live;
             link_detail::Record<link_detail::scoreWords> score;
@@ -182,7 +183,7 @@ namespace chordzimmer
         struct Status
         {
             State state = State::Off;
-            bool melodyTaken = false;     // a Track plays the melody lane
+            unsigned lanesTaken = 0;      // the melody lanes Tracks play (bit 0 the first; 1.12)
             bool followed = false;        // a Track follows
         };
 
@@ -221,7 +222,9 @@ namespace chordzimmer
             }
             g.live.write (live);
             st.state = State::Leading;
-            st.melodyTaken = nowMs - g.melodyClaim.load (std::memory_order_acquire) <= staleMs;
+            for (int l = 0; l < maxMelodyLanes; ++l)
+                if (nowMs - g.melodyClaim[(size_t) l].load (std::memory_order_acquire) <= staleMs)
+                    st.lanesTaken |= 1u << l;
             st.followed = nowMs - g.followerBeat.load (std::memory_order_acquire) <= staleMs;
             return st;
         }
@@ -294,11 +297,11 @@ namespace chordzimmer
             return linked;
         }
 
-        // A Track playing the melody says so every block.
-        static void claimMelody (LinkMemory* mem, int link, int64_t nowMs) noexcept
+        // A Track playing melody lane `lane` says so every block.
+        static void claimMelody (LinkMemory* mem, int link, int lane, int64_t nowMs) noexcept
         {
-            if (mem != nullptr && link >= 1 && link <= numLinkGroups)
-                mem->groups[(size_t) (link - 1)].melodyClaim.store (nowMs, std::memory_order_release);
+            if (mem != nullptr && link >= 1 && link <= numLinkGroups && lane >= 0 && lane < maxMelodyLanes)
+                mem->groups[(size_t) (link - 1)].melodyClaim[(size_t) lane].store (nowMs, std::memory_order_release);
         }
 
         bool isLinked() const noexcept { return linked; }

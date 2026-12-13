@@ -60,6 +60,7 @@ compile_and_run test_melody
 compile_and_run test_link
 compile_and_run test_roll
 compile_and_run test_why
+compile_and_run test_lanes
 
 echo ""
 echo "All test binaries passed."

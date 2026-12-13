@@ -24,7 +24,8 @@ namespace chordzimmer
         inline constexpr const char* velocity   = "velocity";
         inline constexpr const char* fitTo      = "fitTo";
         inline constexpr const char* channel    = "channel";
-        constexpr int numParameters = 10;
+        inline constexpr const char* lane       = "lane";       // 1.12
+        constexpr int numParameters = 11;
 
         juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     }

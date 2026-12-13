@@ -2393,6 +2393,170 @@ static void testClickAhead (const juce::File& fixtures, const juce::File& out, b
     closeEditor (*p, editor);
 }
 
+//==============================================================================
+// 1.12: melody lanes.
+
+static void testLanes (const juce::File& fixtures, const juce::File& out, bool update)
+{
+    std::cout << "== melody lanes (1.12) ==\n";
+    LinkMemory mem;
+    mem.ready();
+    auto p = std::make_unique<ChordZimmerProcessor>();
+    p->useLink (&mem);
+    p->prepareToPlay (48000.0, 512);
+    block (*p);
+    ChordProgression two;
+    two.sections.push_back (sectionOf ("Verse", "I V", 0));
+    two.melody = { { 0, 96, 72, 100, 0 }, { 0, 192, 76, 90, 1 } };
+    p->setProgression (two);
+    auto editor = openEditor (*p);
+    editor->setSize (ChordZimmerEditor::defaultWidth, ChordZimmerEditor::defaultHeight);
+    editor->refreshNow();
+    auto& tl = editor->getTimeline();
+    tl.melodyButton.setToggleState (true, juce::dontSendNotification);
+    tl.melodyButton.onClick();
+    editor->refreshNow();
+    tl.zoomRows (8.0 / tl.rowHeightPx());
+    tl.scrollPitches (66 - tl.lowPitch());
+    const auto notes = [&]
+    {
+        juce::String t;
+        for (const auto& n : p->getProgression().melody)
+            t << (t.isEmpty() ? "" : " ") << n.start << "+" << n.ticks << ":" << (int) n.pitch << "/" << (n.lane + 1);
+        return t;
+    };
+    const auto at = [&] (int tick, int pitch) { return juce::Point<float> (tl.laneX (tick) + 2.0f, tl.yOfPitch (pitch)); };
+    const auto tab = [&] (int lane)
+    {
+        const auto r = tl.laneTabs.getLocalBounds().toFloat();
+        return juce::Point<float> (r.getWidth() * ((float) lane + 0.5f) / (float) maxMelodyLanes, r.getCentreY());
+    };
+
+    check (tl.laneTabs.isVisible() && tl.melodyLaneShown() == 0 && tl.melodyHandle.getLabel() == "Drag melody: 1 note",
+           "the roll shows the tabs, lane 1 picked; Drag melody counts lane 1's note (" + tl.melodyHandle.getLabel() + ")");
+    tl.laneTabs.mouseMove (mouse (tl.laneTabs, tab (1), {}));
+    check (tl.laneTabs.getTooltip().startsWith ("Lane 2: 1 note, on MIDI channel 3"), "tab 2's tip: \"" + tl.laneTabs.getTooltip().upToFirstOccurrenceOf (",", false, false) + "\"");
+    tl.laneTabs.mouseExit (mouse (tl.laneTabs, tab (1), {}));
+
+    // Lane 2's E5 is faint: not a note of the roll's, but the tip names it.
+    tl.mouseMove (mouse (tl, at (120, 76), {}));
+    check (tl.noteAt (at (120, 76)) < 0 && tl.getTooltip().startsWith ("E4 in lane 2: pick tab 2"),
+           "over lane 2's E4: \"" + tl.getTooltip().upToFirstOccurrenceOf (":", false, false) + "\"");
+    click (tl, at (120, 76));
+    check (notes() == "0+96:72/1 0+192:76/2 96+48:76/1", "a click there adds to lane 1, under lane 2's note: " + notes());
+    p->undoProgression();
+    editor->refreshNow();
+
+    // Tab 2: the roll edits lane 2.
+    click (tl.laneTabs, tab (1));
+    editor->refreshNow();
+    check (tl.melodyLaneShown() == 1 && (int) p->uiState.getProperty ("melodyLane", -1) == 1 && tl.melodyHandle.getLabel() == "Drag melody: 1 note"
+               && tl.melodyHandle.getTooltip().contains ("lane 2 (1 note"),
+           "tab 2 picked: saved in the UI state; Drag melody carries lane 2 (" + tl.melodyHandle.getTooltip().upToFirstOccurrenceOf (")", true, false) + ")");
+    click (tl, at (384, 79));
+    check (notes() == "0+96:72/1 0+192:76/2 384+48:79/2" && p->undoState().undoLabel == "Add note", "a click adds to lane 2: " + notes());
+    {
+        block (*p);   // the click's preview out of the way
+        click (tl, { (float) tl.keyboardArea().getCentreX(), tl.yOfPitch (67) });
+        juce::String heard;
+        for (const auto meta : block (*p))
+            if (meta.getMessage().isNoteOn())
+                heard << meta.getMessage().getNoteNumber() << "@" << meta.getMessage().getChannel() << " ";
+        check (heard.trim() == "67@3", "the roll's keyboard sounds on lane 2's channel, 3 (" + heard.trim() + ")");
+    }
+    tl.selectAllNotes();
+    check (tl.selectedNotes().size() == 2 && tl.selectedNotes()[0].lane == 1 && tl.selectedNotes()[1].lane == 1, "Select all: lane 2's two notes only");
+    snapshot (*editor, "editor-roll-lanes", fixtures, out, update);
+    tl.setSelectedNotes ({});
+    editor->setSize (ChordZimmerEditor::minWidth, ChordZimmerEditor::defaultHeight);
+    editor->refreshNow();
+    check (tl.velocityButton.getX() >= 84 && tl.velocityButton.isVisible() && tl.laneTabs.getRight() < tl.melodyHandle.getX(),
+           "at the narrowest window the title row still clears TIMELINE (Velocity at x " + juce::String (tl.velocityButton.getX()) + ")");
+    editor->setSize (ChordZimmerEditor::defaultWidth, ChordZimmerEditor::defaultHeight);
+    editor->refreshNow();
+
+    juce::String error;
+    const auto file = p->writeMelodyExport (error, 1);
+    MidiSong song2;
+    juce::MemoryBlock bytes;
+    std::string why;
+    const bool read = file.loadFileAsData (bytes) && readMidiFile ((const uint8_t*) bytes.getData(), bytes.getSize(), song2, why);
+    check (read && file.getFileName() == "Melody 2.mid" && song2.notes.size() == 2, "Drag melody on lane 2: Melody 2.mid with its two notes");
+    p->writeMelodyExport (error, 3);
+    check (error == "Nothing to drag: lane 4 is empty.", "an empty lane: \"" + error + "\"");
+
+    // Saved and read back, with the lane picked.
+    juce::MemoryBlock state;
+    p->getStateInformation (state);
+    closeEditor (*p, editor);
+    auto q = std::make_unique<ChordZimmerProcessor>();
+    q->setStateInformation (state.getData(), (int) state.getSize());
+    check (q->getProgression() == p->getProgression() && (int) q->uiState.getProperty ("melodyLane", -1) == 1, "the lanes and the lane picked are saved");
+    {
+        auto e2 = openEditor (*q);
+        e2->refreshNow();
+        check (e2->getTimeline().melodyLaneShown() == 1, "opened again: lane 2 picked");
+        closeEditor (*q, e2);
+    }
+
+    // Playing: lane 1 on channel 2, lane 2 on 3; a Track on Lane 2 takes it over.
+    auto t = std::make_unique<TrackProcessor>();
+    t->useLink (&mem);
+    t->prepareToPlay (48000.0, 512);
+    PlayHead head;
+    p->setPlayHead (&head);
+    t->setPlayHead (&head);
+    juce::AudioBuffer<float> audio (2, 512);
+    std::vector<int> ch2, ch3, trackOns;
+    const auto run = [&] (int blocks, bool withTrack)
+    {
+        for (int b = 0; b < blocks; ++b)
+        {
+            juce::MidiBuffer m, tm;
+            p->processBlock (audio, m);
+            if (withTrack)
+                t->processBlock (audio, tm);
+            for (const auto meta : m)
+                if (meta.getMessage().isNoteOn() && meta.getMessage().getChannel() == 2)
+                    ch2.push_back (meta.getMessage().getNoteNumber());
+                else if (meta.getMessage().isNoteOn() && meta.getMessage().getChannel() == 3)
+                    ch3.push_back (meta.getMessage().getNoteNumber());
+            for (const auto meta : tm)
+                if (meta.getMessage().isNoteOn())
+                    trackOns.push_back (meta.getMessage().getNoteNumber());
+            head.advance (512, 48000.0);
+        }
+    };
+    const auto list = [] (const std::vector<int>& v)
+    {
+        juce::String s;
+        for (int n : v)
+            s << n << " ";
+        return s.trim();
+    };
+    set (*p, params::play, 1.0f);
+    head.ppq = 0.0;
+    run (8, false);
+    check (list (ch2) == "72" && list (ch3) == "76", "lane 1's C4 on channel 2, lane 2's E4 on channel 3 (" + list (ch2) + " / " + list (ch3) + ")");
+
+    auto* laneParam = t->state.getParameter (trackparams::lane);
+    laneParam->setValueNotifyingHost (laneParam->convertTo0to1 (1.0f));
+    auto te = std::unique_ptr<ui::TrackEditor> (dynamic_cast<ui::TrackEditor*> (t->createEditor()));
+    run (2, true);
+    head.ppq = 0.0;
+    ch2.clear();
+    ch3.clear();
+    trackOns.clear();
+    run (8, true);
+    te->refresh();
+    check (list (ch2) == "72" && ch3.empty() && list (trackOns) == "76" && te->isShowing (trackparams::lane),
+           "a Track on Lane 2: E4 there, nothing on channel 3, lane 1 still on 2; its Lane shown (" + list (ch2) + " / " + list (ch3) + " / " + list (trackOns) + ")");
+    snapshotOf (*te, "track-lane", fixtures, out, update);
+    te.reset();
+    p->setPlayHead (nullptr);
+    t->setPlayHead (nullptr);
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
@@ -2431,6 +2595,7 @@ int main (int argc, char** argv)
     testLink (fixtures, out, update);
     testRoll (fixtures, out, update);
     testClickAhead (fixtures, out, update);
+    testLanes (fixtures, out, update);
 
     std::cout << (failures == 0 ? "\nsnapshot: all passed\n" : "\n*** snapshot: " + std::to_string (failures) + " failure(s)\n");
     return failures == 0 ? 0 : 1;

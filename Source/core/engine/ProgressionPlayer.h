@@ -81,12 +81,13 @@ namespace chordzimmer
     {
         int32_t start = 0, ticks = 0;     // a melody note (1.7), Progression.h's ticks
         uint8_t pitch = 0, velocity = 0;
+        uint8_t lane = 0;                 // its melody lane (1.12)
 
         double startBeats() const noexcept { return start / (double) ticksPerBeat; }
         double endBeats() const noexcept { return (start + ticks) / (double) ticksPerBeat; }
         bool operator== (const TimelineNote& o) const noexcept
         {
-            return start == o.start && ticks == o.ticks && pitch == o.pitch && velocity == o.velocity;
+            return start == o.start && ticks == o.ticks && pitch == o.pitch && velocity == o.velocity && lane == o.lane;
         }
     };
 
@@ -96,7 +97,7 @@ namespace chordzimmer
 
         std::array<TimelineChord, maxProgressionChords> chords {};
         int count = 0;
-        std::array<TimelineNote, maxMelodyNotes> melody {};   // by start, then pitch
+        std::array<TimelineNote, maxMelodyNotesTotal> melody {};   // every lane's (1.12), by start, then pitch, then lane
         int melodyCount = 0;
         int32_t total = 0;                // ticks
         int32_t loopStart = 0, loopEnd = 0;   // the loop region [start, end), ticks
@@ -187,9 +188,9 @@ namespace chordzimmer
         t.total = at;
         for (const auto& n : p.melody)
         {
-            if (t.melodyCount == maxMelodyNotes)
+            if (t.melodyCount == maxMelodyNotesTotal)
                 break;
-            t.melody[(size_t) t.melodyCount++] = { n.start, n.ticks, n.pitch, n.velocity };
+            t.melody[(size_t) t.melodyCount++] = { n.start, n.ticks, n.pitch, n.velocity, n.lane };
         }
         const TickRange r = p.range (loop);
         t.loopStart = std::clamp (r.start, 0, t.total);

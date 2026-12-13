@@ -1,9 +1,9 @@
-// The melody lane's playback (1.7, Melody.h). Plain C++, no JUCE, no allocation.
+// A melody lane's playback (1.7, Melody.h). Plain C++, no JUCE, no allocation.
 //
 // The ProgressionPlayer decides where the timeline is; for each segment it records the stretches
 // of timeline it played (PlayedSpan: beats [from, to) from a sample). This plays the Timeline's
-// melody notes in them, straight to the output on MIDI channel 2 (melodyChannel), past the chord
-// effects:
+// melody notes of one lane (1.12: setLane; the first by default) in them, straight to the output
+// on its MIDI channel (channel 2, melodyChannel, by default), past the chord effects:
 //
 //   - a note starts where its start falls in a stretch (one already under way when the playhead
 //     lands in it, after a locate or a loop wrap, waits for the next time round)
@@ -27,6 +27,16 @@ namespace chordzimmer
     {
     public:
         static constexpr int maxSounding = 32;
+
+        // The lane played (0 … maxMelodyLanes-1) and its channel (0-15). Set while nothing
+        // sounds (before playing, or after releaseAll).
+        void setLane (int laneIndex, int midiChannel) noexcept
+        {
+            lane = (uint8_t) (laneIndex < 0 ? 0 : (laneIndex >= maxMelodyLanes ? maxMelodyLanes - 1 : laneIndex));
+            channel = (uint8_t) (midiChannel & 15);
+        }
+        int laneIndex() const noexcept { return lane; }
+        int midiChannel() const noexcept { return channel; }
 
         // The melody for one segment [segStart, segEnd) of a block, after the ProgressionPlayer's
         // generate() for it; `spq` the samples per beat.
@@ -58,11 +68,13 @@ namespace chordzimmer
                     const auto& n = tl.melody[(size_t) k];
                     if (n.startBeats() >= sp.to - Timeline::eps)
                         break;
+                    if (n.lane != lane)
+                        continue;
                     const int sample = at (n.startBeats());
                     endPitch (n.pitch, sample);
                     if (numSounding < maxSounding)
                     {
-                        add (MidiEvent::noteOn (melodyChannel, n.pitch, n.velocity, sample), true);
+                        add (MidiEvent::noteOn (channel, n.pitch, n.velocity, sample), true);
                         sounding[(size_t) numSounding++] = { n.pitch, n.endBeats() };
                     }
                 }
@@ -71,7 +83,7 @@ namespace chordzimmer
                 {
                     if (sounding[(size_t) s].end <= sp.to + Timeline::eps)
                     {
-                        add (MidiEvent::noteOff (melodyChannel, sounding[(size_t) s].pitch, at (sounding[(size_t) s].end)), false);
+                        add (MidiEvent::noteOff (channel, sounding[(size_t) s].pitch, at (sounding[(size_t) s].end)), false);
                         sounding[(size_t) s] = sounding[(size_t) --numSounding];
                     }
                     else
@@ -133,7 +145,7 @@ namespace chordzimmer
         void endAll (int sample) noexcept
         {
             for (int s = 0; s < numSounding; ++s)
-                add (MidiEvent::noteOff (melodyChannel, sounding[(size_t) s].pitch, sample), false);
+                add (MidiEvent::noteOff (channel, sounding[(size_t) s].pitch, sample), false);
             numSounding = 0;
         }
 
@@ -142,7 +154,7 @@ namespace chordzimmer
             for (int s = 0; s < numSounding; ++s)
                 if (sounding[(size_t) s].pitch == pitch)
                 {
-                    add (MidiEvent::noteOff (melodyChannel, pitch, sample), false);
+                    add (MidiEvent::noteOff (channel, pitch, sample), false);
                     sounding[(size_t) s] = sounding[(size_t) --numSounding];
                     return;
                 }
@@ -182,5 +194,6 @@ namespace chordzimmer
         int numLocal = 0;
         bool haveLast = false;
         double lastTo = 0.0;
+        uint8_t lane = 0, channel = (uint8_t) melodyChannel;
     };
 }

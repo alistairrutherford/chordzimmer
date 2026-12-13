@@ -36,11 +36,20 @@
 //   czp2 S:0:Verse C:0:0.4.7:384:0:0:-1 M:0:96:72:100 M:96:192:76:90 G:0:48:79:64
 //
 // Without them the text stays czp1, as before 1.7, so a melody-free state reads in older builds.
+//
+// Melody lanes (1.12): up to four, each note in one (0-3, shown as 1-4), each lane holding up to
+// maxMelodyNotes. Notes of different lanes may share a start and pitch. A text with a note in a
+// lane other than the first is version czp3, every melody token with its lane last:
+//
+//   czp3 S:0:Verse C:0:0.4.7:384:0:0:-1 M:0:96:72:100:0 M:0:96:55:90:1
+//
+// A melody all in the first lane stays czp2, so it still reads in 1.7-1.11.
 #pragma once
 
 #include "../theory/PaletteBuilder.h"
 #include "Workspace.h"
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -58,7 +67,9 @@ namespace chordzimmer
     constexpr int maxSectionNameBytes = 48;                 // UTF-8
     constexpr int maxChordInversion = maxSlotInversion;
     constexpr int minChordOctave = minSlotOctave, maxChordOctave = maxSlotOctave;
-    constexpr int maxMelodyNotes = 512;                     // the melody lane's notes (1.7)
+    constexpr int maxMelodyNotes = 512;                     // a melody lane's notes (1.7)
+    constexpr int maxMelodyLanes = 4;                       // melody lanes (1.12)
+    constexpr int maxMelodyNotesTotal = maxMelodyNotes * maxMelodyLanes;
     constexpr int maxGhostNotes = 1024;                     // and its ghost notes
     constexpr int maxMelodyTick = maxProgressionChords * maxChordTicks;   // where a note may start
 
@@ -254,20 +265,27 @@ namespace chordzimmer
         }
     };
 
-    // A note of the melody lane, or a ghost note (1.7).
+    // A note of a melody lane, or a ghost note (1.7). `lane` (1.12): 0 … maxMelodyLanes-1 (ghost
+    // notes: always 0).
     struct MelodyNote
     {
         int32_t start = 0, ticks = ticksPerBeat;   // from the progression's start
         uint8_t pitch = 72, velocity = 100;
+        uint8_t lane = 0;
 
         int32_t end() const noexcept { return start + ticks; }
         bool operator== (const MelodyNote& o) const noexcept
         {
-            return start == o.start && ticks == o.ticks && pitch == o.pitch && velocity == o.velocity;
+            return start == o.start && ticks == o.ticks && pitch == o.pitch && velocity == o.velocity && lane == o.lane;
         }
         bool operator!= (const MelodyNote& o) const noexcept { return ! (*this == o); }
-        // The lane's order: by start, then pitch.
-        bool before (const MelodyNote& o) const noexcept { return start != o.start ? start < o.start : pitch < o.pitch; }
+        // The melody's order: by start, then pitch, then lane.
+        bool before (const MelodyNote& o) const noexcept
+        {
+            return start != o.start ? start < o.start : (pitch != o.pitch ? pitch < o.pitch : lane < o.lane);
+        }
+        // The same note (a start, a pitch and a lane pick out one).
+        bool same (const MelodyNote& o) const noexcept { return start == o.start && pitch == o.pitch && lane == o.lane; }
     };
 
     struct TickRange
@@ -824,6 +842,7 @@ namespace chordzimmer
 
     constexpr const char* progressionTextVersion = "czp1";
     constexpr const char* progressionTextVersionMelody = "czp2";   // with melody or ghost notes (1.7)
+    constexpr const char* progressionTextVersionLanes = "czp3";    // with a note in a lane after the first (1.12)
 
     namespace progression_detail
     {
@@ -884,7 +903,9 @@ namespace chordzimmer
 
     inline std::string progressionToText (const ChordProgression& p)
     {
-        std::string o = p.melody.empty() && p.ghosts.empty() ? progressionTextVersion : progressionTextVersionMelody;
+        const bool lanes = std::any_of (p.melody.begin(), p.melody.end(), [] (const MelodyNote& n) { return n.lane != 0; });
+        std::string o = lanes ? progressionTextVersionLanes
+                              : (p.melody.empty() && p.ghosts.empty() ? progressionTextVersion : progressionTextVersionMelody);
         for (const auto& s : p.sections)
         {
             o += " S:" + std::to_string ((int) s.colour) + ':' + progression_detail::percentEncode (s.name);
@@ -899,8 +920,12 @@ namespace chordzimmer
         }
         for (const auto* notes : { &p.melody, &p.ghosts })
             for (const auto& n : *notes)
+            {
                 o += (notes == &p.melody ? " M:" : " G:") + std::to_string (n.start) + ':' + std::to_string (n.ticks) + ':'
                    + std::to_string ((int) n.pitch) + ':' + std::to_string ((int) n.velocity);
+                if (lanes && notes == &p.melody)
+                    o += ':' + std::to_string ((int) n.lane);
+            }
         return o;
     }
 
@@ -918,9 +943,12 @@ namespace chordzimmer
             return false;
 
         const auto tokens = split (text, ' ');
-        if (tokens.empty() || (tokens[0] != progressionTextVersion && tokens[0] != progressionTextVersionMelody))
+        if (tokens.empty() || (tokens[0] != progressionTextVersion && tokens[0] != progressionTextVersionMelody
+                               && tokens[0] != progressionTextVersionLanes))
             return false;
-        const bool withMelody = tokens[0] == progressionTextVersionMelody;
+        const bool withLanes = tokens[0] == progressionTextVersionLanes;
+        const bool withMelody = withLanes || tokens[0] == progressionTextVersionMelody;
+        std::array<int, maxMelodyLanes> perLane {};
 
         ChordProgression p;
         int chords = 0;
@@ -970,17 +998,21 @@ namespace chordzimmer
                 const bool ghost = tok[0] == 'G';
                 auto& notes = ghost ? p.ghosts : p.melody;
                 const auto f = split (tok, ':');
-                int start = 0, ticks = 0, pitch = 0, velocity = 0;
-                if (f.size() != 5 || ! toInt (f[1], start) || ! toInt (f[2], ticks) || ! toInt (f[3], pitch) || ! toInt (f[4], velocity))
+                const size_t fields = withLanes && ! ghost ? 6 : 5;
+                int start = 0, ticks = 0, pitch = 0, velocity = 0, lane = 0;
+                if (f.size() != fields || ! toInt (f[1], start) || ! toInt (f[2], ticks) || ! toInt (f[3], pitch) || ! toInt (f[4], velocity)
+                    || (fields == 6 && ! toInt (f[5], lane)))
                     return false;
                 if (! inRange (start, 0, maxMelodyTick) || ! inRange (ticks, 1, maxChordTicks) || ! inRange (pitch, 0, 127)
-                    || ! inRange (velocity, 1, 127))
+                    || ! inRange (velocity, 1, 127) || ! inRange (lane, 0, maxMelodyLanes - 1))
                     return false;
-                const MelodyNote n { start, ticks, (uint8_t) pitch, (uint8_t) velocity };
+                const MelodyNote n { start, ticks, (uint8_t) pitch, (uint8_t) velocity, (uint8_t) lane };
                 if ((! ghost && ! p.ghosts.empty())                      // the melody's notes come first
-                    || (int) notes.size() == (ghost ? maxGhostNotes : maxMelodyNotes)
+                    || (ghost ? (int) notes.size() == maxGhostNotes : perLane[(size_t) lane] == maxMelodyNotes)
                     || (! notes.empty() && ! notes.back().before (n)))
                     return false;
+                if (! ghost)
+                    ++perLane[(size_t) lane];
                 notes.push_back (n);
             }
             else
@@ -990,6 +1022,8 @@ namespace chordzimmer
             return false;
         if (withMelody && p.melody.empty() && p.ghosts.empty())
             return false;                 // czp2 is only written with notes
+        if (withLanes && std::none_of (p.melody.begin(), p.melody.end(), [] (const MelodyNote& n) { return n.lane != 0; }))
+            return false;                 // czp3 only with a note after the first lane
         out = std::move (p);
         return true;
     }

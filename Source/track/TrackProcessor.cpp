@@ -26,6 +26,10 @@ namespace chordzimmer
             layout.add (std::make_unique<AudioParameterInt> (id (velocity), "Velocity", 1, 127, 100));
             layout.add (std::make_unique<AudioParameterChoice> (id (fitTo), "Fit to", StringArray { "Chord", "Key" }, 0));
             layout.add (std::make_unique<AudioParameterInt> (id (channel), "Channel", 1, 16, 1));
+            StringArray lanes;   // 1.12: the leader's melody lane a Melody track plays
+            for (int i = 1; i <= maxMelodyLanes; ++i)
+                lanes.add (String (i));
+            layout.add (std::make_unique<AudioParameterChoice> (id (lane), "Lane", lanes, 0));
             return layout;
         }
     }
@@ -34,7 +38,8 @@ namespace chordzimmer
     {
         const char* const ids[trackparams::numParameters] = { trackparams::enable, trackparams::link, trackparams::part, trackparams::octave,
                                                               trackparams::bassOctave, trackparams::bassNote, trackparams::rhythm,
-                                                              trackparams::velocity, trackparams::fitTo, trackparams::channel };
+                                                              trackparams::velocity, trackparams::fitTo, trackparams::channel,
+                                                              trackparams::lane };
 
         int whole (const std::atomic<float>* v, int lo, int hi) noexcept
         {
@@ -74,6 +79,7 @@ namespace chordzimmer
         s.velocity = whole (p[7], 1, 127);
         s.fitTo = (FitTo) whole (p[8], 0, 1);
         s.outputChannel = whole (p[9], 1, 16) - 1;
+        s.lane = whole (p[10], 0, maxMelodyLanes - 1);
         return s;
     }
 

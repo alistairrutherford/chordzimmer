@@ -190,7 +190,7 @@ namespace chordzimmer
             engine.setTimeline (timelineForAudio.read());
             timelineUpdated = true;
         }
-        settings.melody = ! melodyToTrack;   // 1.8: a Track plays it instead
+        settings.melodyLanes = 0xfu & ~lanesToTracks;   // 1.8: a Track plays it instead (1.12: per lane)
         {
             const auto scope = previewFifo.read (previewFifo.getNumReady());
             for (int i = 0; i < scope.blockSize1; ++i) engine.queuePreview (previewRequests[(size_t) (scope.startIndex1 + i)]);
@@ -604,12 +604,13 @@ namespace chordzimmer
         pushPreview (PreviewRequest {});
     }
 
-    void ChordZimmerProcessor::previewNote (int pitch, int velocity, double beats) noexcept
+    void ChordZimmerProcessor::previewNote (int pitch, int velocity, double beats, int lane) noexcept
     {
         if (pitch < 0 || pitch > 127)
             return;
         NotePreview n;
         n.pitch = (int16_t) pitch;
+        n.channel = (uint8_t) (melodyLaneChannel (juce::jlimit (0, maxMelodyLanes - 1, lane)) + 1);
         n.velocity = (uint8_t) juce::jlimit (1, 127, velocity);
         n.beats = beats > 0.0 && std::isfinite (beats) ? (float) juce::jmin (beats, 8.0) : 0.5f;
         const auto scope = notePreviewFifo.write (1);
@@ -621,7 +622,6 @@ namespace chordzimmer
     // (a note previewed again is struck again). A reset or bypass ends them.
     void ChordZimmerProcessor::playNotePreviews (const Transport& t, int numSamples, bool bypassed) noexcept
     {
-        const auto channel = melodyChannel + 1;
         const bool endAll = notePreviewsEnd.exchange (false) || bypassed;
         const auto scope = notePreviewFifo.read (notePreviewFifo.getNumReady());
         for (int k = 0; k < scope.blockSize1 + scope.blockSize2; ++k)
@@ -630,8 +630,9 @@ namespace chordzimmer
             if (bypassed || n.pitch < 0)
                 continue;
             if (notePreviewLeft[(size_t) n.pitch] > 0)
-                generated.addEvent (juce::MidiMessage::noteOff (channel, n.pitch), 0);
-            generated.addEvent (juce::MidiMessage::noteOn (channel, n.pitch, (juce::uint8) n.velocity), 0);
+                generated.addEvent (juce::MidiMessage::noteOff (notePreviewChannel[(size_t) n.pitch], n.pitch), 0);
+            generated.addEvent (juce::MidiMessage::noteOn (n.channel, n.pitch, (juce::uint8) n.velocity), 0);
+            notePreviewChannel[(size_t) n.pitch] = n.channel;
             notePreviewLeft[(size_t) n.pitch] = juce::jmax ((int64_t) 1, (int64_t) std::llround (n.beats * t.samplesPerBeat()));
         }
         for (int p = 0; p < 128; ++p)
@@ -641,7 +642,7 @@ namespace chordzimmer
                 continue;
             if (endAll || left <= numSamples)
             {
-                generated.addEvent (juce::MidiMessage::noteOff (channel, p), endAll ? 0 : juce::jlimit (0, juce::jmax (0, numSamples - 1), (int) left));
+                generated.addEvent (juce::MidiMessage::noteOff (notePreviewChannel[(size_t) p], p), endAll ? 0 : juce::jlimit (0, juce::jmax (0, numSamples - 1), (int) left));
                 left = 0;
             }
             else
@@ -798,17 +799,21 @@ namespace chordzimmer
         return file;
     }
 
-    juce::File ChordZimmerProcessor::writeMelodyExport (juce::String& error)
+    juce::File ChordZimmerProcessor::writeMelodyExport (juce::String& error, int lane)
     {
         const auto p = getProgression();
-        if (p.melody.empty())
+        lane = juce::jlimit (0, maxMelodyLanes - 1, lane);
+        if (melodyLaneCount (p, lane) == 0)
         {
-            error = "Nothing to drag: the melody lane is empty.";
+            error = lane == 0 && p.melody.empty() ? juce::String ("Nothing to drag: the melody lane is empty.")
+                                                  : "Nothing to drag: lane " + juce::String (lane + 1) + " is empty.";
             return {};
         }
-        const auto song = renderMelody (p, hostBpm.load(), hostNumerator.load(), hostDenominator.load(), "Melody");
+        // Lane 1 keeps its old name, Melody; the others are Melody 2 …
+        const juce::String name = lane == 0 ? juce::String ("Melody") : "Melody " + juce::String (lane + 1);
+        const auto song = renderMelody (p, hostBpm.load(), hostNumerator.load(), hostDenominator.load(), name.toStdString(), lane);
         const auto bytes = writeMidiFile (song);
-        const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("ChordZimmer Export").getChildFile ("Melody.mid");
+        const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("ChordZimmer Export").getChildFile (name + ".mid");
         file.getParentDirectory().createDirectory();
         if (! file.replaceWithData (bytes.data(), bytes.size()))
         {
@@ -859,7 +864,7 @@ namespace chordzimmer
         live.ppq = t.ppq;
 
         const auto st = linkLeader.publish (linkMemory.load (std::memory_order_relaxed), bypassed ? 0 : snapshot.link(), SharedLink::nowMs(), linkScore, changed, live);
-        melodyToTrack = st.melodyTaken;
+        lanesToTracks = st.lanesTaken;
         linkState.store (st.state == LinkLeader::State::Leading ? 1 : (st.state == LinkLeader::State::Taken ? 2 : 0), std::memory_order_relaxed);
         linkFollowed.store (st.followed, std::memory_order_relaxed);
     }
