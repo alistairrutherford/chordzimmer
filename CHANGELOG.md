@@ -2,6 +2,9 @@
 
 ## 1.11.0 (2026-12-13): the outline, notes past the end, the ruler
 
+Published as a GitHub release, as a universal macOS zip with both plug-ins and the Standalone
+(signed ad hoc, not notarized).
+
 - **The note a click would add**: over empty space in the piano roll, an outline at the snap and
   the pitch under the mouse, in the colour of its role as it will play; the hover text names it
   ("E4: a chord tone of C. Click to add it…"). Not over a note, the keyboard, or in Velocity.
