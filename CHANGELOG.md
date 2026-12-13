@@ -2,6 +2,9 @@
 
 ## 1.14.0 (2026-12-13): Audio Units for Logic
 
+Published as a GitHub release, as a universal macOS zip with both plug-ins as VST3 and AU, and
+the Standalone (signed ad hoc, not notarized).
+
 - **ChordZimmer and ChordZimmer Track as Audio Units** for Logic Pro: MIDI FX (type `aumi`), in
   a Software Instrument track's MIDI FX slot, above its instrument, which plays what they send.
   The same code and parameters as the VST3s; a project saves and restores them the same way.
